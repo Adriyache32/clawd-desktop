@@ -1,4 +1,4 @@
-"""Páginas v5 del Centro de mando: Bienvenida, Tutorial, Consejo, Modelos,
+"""Páginas v5 del Centro de mando: Bienvenida, Tutorial, Revisión, Modelos,
 Extensiones y Guardián. Es un mixin de `Panel` para no inflar panel.py.
 
 Regla: todo lo que toca la red o la CLI de Claude corre en un hilo y vuelve a
@@ -196,7 +196,7 @@ class MorePages:
     # ================================================================ consejo
     def _build_council(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Consejo", "Varias IA responden por separado y una síntesis sintetiza en qué coinciden, "
+        page = self._page("Revisión por varios modelos", "Varias IA responden por separado y una síntesis reúne en qué coinciden, "
                                      "en qué difieren y con cuánta confianza. Usa modelos gratis: no gasta tu límite.")
         form = W.card(spacing=10)
         self.council_q = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False)
@@ -217,7 +217,7 @@ class MorePages:
         self.council_claude.set_tooltip_text("Agrega a tu Claude Code como miembro (gasta de tu límite).")
         self.council_claude.connect("toggled", lambda *_: self._load_council())
         row.pack_start(self.council_claude, False, False, 0)
-        self.council_btn = W.button("Convocar al Consejo", "primary", self._ask_council)
+        self.council_btn = W.button("Revisar con varios modelos", "primary", self._ask_council)
         row.pack_end(self.council_btn, False, False, 0)
         form.pack_start(row, False, False, 0)
         page.pack_start(form, False, False, 0)
@@ -297,7 +297,7 @@ class MorePages:
 
         def done(out):
             self.council_btn.set_sensitive(True)
-            self.council_btn.set_label("Convocar al Consejo")
+            self.council_btn.set_label("Revisar con varios modelos")
             self._clear(self.council_syn)
             if isinstance(out, Exception) or out.get("error"):
                 err = out if isinstance(out, Exception) else out["error"]
@@ -334,7 +334,7 @@ class MorePages:
     # ================================================================ modelos
     def _build_models(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Modelos", "El cerebro del chat de Clawd y del Consejo. Clawd elige el proveedor disponible de mayor calidad; "
+        page = self._page("Modelos", "El cerebro del chat de Clawd y de la revisión por varios modelos. Clawd elige el proveedor disponible de mayor calidad; "
                                      "tú solo pegas una clave gratis si quieres respuestas mejores.")
         self.brain_card = W.card("attention", spacing=6)
         page.pack_start(self.brain_card, False, False, 0)
@@ -402,7 +402,7 @@ class MorePages:
             row.pack_end(b, False, False, 0)
             self.recs_box.pack_start(row, False, False, 0)
         if not local:
-            tip = W.label(f"Consejo: con tu RAM, instala Ollama y el modelo {pick} ({why}) para tener un cerebro "
+            tip = W.label(f"Revisión por varios modelos: con tu RAM, instala Ollama y el modelo {pick} ({why}) para tener un cerebro "
                           f"privado y sin límites:  ollama pull {pick}", "small", "muted", wrap=True, selectable=True)
             self.recs_box.pack_start(tip, False, False, 0)
         self._render_providers()
@@ -708,7 +708,7 @@ class MorePages:
         sp = W.card("attention", spacing=8)
         self._switch(sp, "super_power", "Modo autónomo",
                      "Claude deja de preguntarte por lo trivial: el Guardián aprueba lecturas, tests y ediciones dentro "
-                     "del proyecto, y bloquea lo peligroso. Las tareas del agente usan modo automático y Consejo.",
+                     "del proyecto, y bloquea lo peligroso. Las tareas del agente usan modo automático y revisión por varios modelos.",
                      False, on_change=self._toggle_super)
         self.super_msg = W.label("", "small", "muted", wrap=True)
         sp.pack_start(self.super_msg, False, False, 0)

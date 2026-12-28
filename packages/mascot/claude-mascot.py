@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clawd v5: la mascota de escritorio que acompaña a Claude Code.
+"""Clawd: la mascota de escritorio que acompaña a Claude Code.
 
 Vigila tus sesiones de Claude Code (hooks + statusline), te avisa cuando te
 necesita, cuida tus límites de uso, detecta cuando Claude se atasca y ejecuta
@@ -1132,12 +1132,12 @@ class Clawd(Gtk.Window):
         items = [("Centro de mando", lambda: self.open_panel()),
                  ("Nueva tarea para Claude…", lambda: self.open_panel("agent")),
                  ("Sesiones de Claude Code", lambda: self.open_panel("sessions")),
-                 ("Preguntar al Consejo…", lambda: self.open_panel("council")),
+                 ("Revisar con varios modelos…", lambda: self.open_panel("council")),
                  None,
                  ("Guardián", lambda: self.open_panel("guard")),
                  ("Extensiones: plugins, MCP y skills", lambda: self.open_panel("extensions")),
                  ("Modelos", lambda: self.open_panel("models")),
-                 ("Desactivar Super poder" if self.cfg.get("super_power") else "Activar Super poder",
+                 ("Desactivar Modo autónomo" if self.cfg.get("super_power") else "Activar Modo autónomo",
                   lambda: self._type(self._claude_command("super poder") or "", True)),
                  ("Tutorial", lambda: self.open_panel("tutorial")),
                  None,
@@ -1192,11 +1192,11 @@ class Clawd(Gtk.Window):
             on = not self.cfg.get("super_power")
             lines = onboarding.apply_super(self.cfg, on)
             self.save_cfg()
-            return ("Super poder activado. " if on else "") + " ".join(lines[:1]) + "."
+            return ("Modo autónomo activado. " if on else "") + " ".join(lines[:1]) + "."
         if t.startswith(("consejo:", "consejo ")) and len(t) > 9:
             q = text.split(":", 1)[1] if ":" in text else text[8:]
             self._council(q.strip())
-            return "Convoco al Consejo… (en unos segundos te doy la síntesis)"
+            return "Convocando revisión por varios modelos… (en unos segundos te doy la síntesis)"
         if t in ("uso", "limite", "límite", "limites", "límites", "cuanto me queda", "cuánto me queda"):
             p = self.hub.usage.projection()
             five, week = p.get("five_hour"), p.get("seven_day")
@@ -1227,7 +1227,7 @@ class Clawd(Gtk.Window):
             else:
                 sec = council.sections(out["synthesis"])
                 n = sum(1 for m in out["members"] if m["answer"])
-                msg = f"Consejo ({n} IA): " + short(sec["RESPUESTA"] or out["synthesis"], 330)
+                msg = f"Revisión ({n} IA): " + short(sec["RESPUESTA"] or out["synthesis"], 330)
                 if sec.get("CONFIANZA"):
                     msg += " · Confianza " + sec["CONFIANZA"].split()[0].lower().strip(".,")
             GLib.idle_add(self._type, msg, True)
@@ -1321,11 +1321,13 @@ def _single_instance():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("--version", "-V", "version"):
+        raise SystemExit(bridge.main(["--version"]))
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help", "help"):
         print(__doc__)
         print("Comandos: install, uninstall, status, demo, setup, models, recommend, key,")
         print("          council|consejo, ext, super, connect, disconnect, doctor,")
-        print("          guard, hook, statusline")
+        print("          guard, hook, statusline, --version")
         print("Sin argumentos abre la mascota; --panel abre el Centro de mando.")
         raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "guard", "install", "uninstall", "status", "demo",

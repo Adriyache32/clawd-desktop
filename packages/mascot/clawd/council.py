@@ -56,7 +56,7 @@ def pick_members(n: int = 3, include_claude: bool = False, recs: list[dict] | No
     return members
 
 
-NEEDS_MORE = ("El Consejo necesita al menos dos modelos que respondan en paralelo. Agrega una clave gratis "
+NEEDS_MORE = ("La revisión por varios modelos necesita al menos dos modelos que respondan en paralelo. Agrega una clave gratis "
               "(Google AI Studio o Groq, sin tarjeta) en Modelos, o instala Ollama.")
 
 

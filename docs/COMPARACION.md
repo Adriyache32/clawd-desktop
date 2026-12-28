@@ -1,11 +1,11 @@
 # Comparación honesta
 
-Última revisión: v6.3.0 (2026-12-28). Los datos de otros proyectos cambian;
+Última revisión: v6.3.5 (2026-12-28). Los datos de otros proyectos cambian;
 revisa siempre su README y sus releases.
 
 ## Clawd Desktop vs Clawd on Desk
 
-| Capacidad | Clawd Desktop 6.3 | Clawd on Desk | Lectura honesta |
+| Capacidad | Clawd Desktop 6.3.5 | Clawd on Desk | Lectura honesta |
 |---|---|---|---|
 | Qué es | Copiloto de escritorio en Python + GTK3 | Mascota de escritorio en Electron | Enfoques distintos: uno liviano y de línea de comandos, el otro una app multiplataforma completa |
 | Plataformas | Linux (X11 y XWayland) | Windows, macOS y Linux; además Remote SSH y WSL | Ellos cubren mucho más terreno |

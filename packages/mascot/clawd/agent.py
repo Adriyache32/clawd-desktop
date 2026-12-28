@@ -9,7 +9,7 @@ para mostrar el progreso en vivo. Pensado para trabajo real:
 - rama git aparte para revisar el diff antes de mezclar
 - programar para "cuando se reinicie el límite de 5 horas"
 - historial persistente en ~/.local/share/clawd/tasks.json
-- modo Consejo: antes de correr, varias IA proponen un plan; al terminar,
+- modo revisión: antes de correr, varias IA proponen un plan; al terminar,
   revisan el diff y dan un veredicto (con modelos gratuitos: no gasta tu límite)
 """
 from __future__ import annotations
@@ -270,23 +270,23 @@ class TaskQueue:
         C = self._council_mod()
         members = C.pick_members()
         if len(members) < 2:
-            self._log(task, "warn", "Consejo omitido: " + C.NEEDS_MORE)
+            self._log(task, "warn", "Revisión (omitido): " + C.NEEDS_MORE)
             return
-        self._log(task, "consejo", f"El Consejo ({len(members)} modelos) está preparando un plan…")
+        self._log(task, "consejo", f"La revisión ({len(members)} modelos) está preparando un plan…")
         files = self._git(task, "ls-files") or ""
         out = C.plan(task.prompt, "\n".join(files.splitlines()[:200]), members)
         if out.get("synthesis"):
             task.council_plan = C.sections(out["synthesis"]).get("RESPUESTA") or out["synthesis"]
-            self._log(task, "consejo", "Plan del Consejo: " + short(task.council_plan, 400))
+            self._log(task, "consejo", "Plan de la revisión: " + short(task.council_plan, 400))
         else:
-            self._log(task, "warn", "El Consejo no respondió: " + short(out.get("error", ""), 200))
+            self._log(task, "warn", "La revisión no respondió: " + short(out.get("error", ""), 200))
 
     def _council_review(self, task: Task) -> None:
         C = self._council_mod()
         members = C.pick_members()
         if len(members) < 2:
             return
-        self._log(task, "consejo", "El Consejo está revisando el resultado…")
+        self._log(task, "consejo", "La revisión está revisando el resultado…")
         diff = self._git(task, "diff", "HEAD") or ""
         out = C.review(task.prompt, task.result, diff, members)
         if out.get("synthesis"):

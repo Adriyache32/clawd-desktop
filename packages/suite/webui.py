@@ -35,12 +35,27 @@ def valid_model(model: object) -> str:
         raise ValueError("nombre de modelo no válido")
     return model
 
+# Catálogo local: sin qwen2.5:3b (licencia de investigación). Los tres Qwen son Apache-2.0.
 MODELS = [
-    ("qwen2.5:0.5b", "~0.4 GB", "mínimo"),
-    ("qwen2.5:1.5b", "~1.0 GB", "equilibrado"),
-    ("qwen2.5:3b", "~2.0 GB", "buena calidad"),
-    ("gemma3:4b", "~3.3 GB", "más listo"),
-    ("qwen2.5:7b", "~4.7 GB", "el más capaz"),
+    {"id": "qwen2.5:0.5b", "size": "~0.4 GB", "level": "mínimo", "license": "Apache-2.0"},
+    {"id": "qwen2.5:1.5b", "size": "~1.0 GB", "level": "equilibrado", "license": "Apache-2.0"},
+    {"id": "gemma3:4b", "size": "~3.3 GB", "level": "buen equilibrio", "license": "Gemma Terms"},
+    {"id": "qwen2.5:7b", "size": "~4.7 GB", "level": "el más capaz", "license": "Apache-2.0"},
+]
+# Modelos de NVIDIA NIM: no se descargan ni ocupan RAM local. Requieren `clawd key nvidia <clave>`.
+CLOUD_MODELS = [
+    "deepseek-ai/deepseek-v4.1-flash",
+    "google/gemma-4-31b-it",
+    "meta/llama-3.2-90b-vision-instruct",
+    "mistralai/mistral-large-2-instruct",
+    "moonshotai/kimi-k3",
+    "nvidia/nemotron-3-super-120b-a12b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "openai/gpt-oss-20b",
+    "writer/palmyra-creative-122b",
+    "z-ai/glm-5.3",
+    "z-ai/glm-5.3-flash",
 ]
 
 
@@ -69,9 +84,53 @@ def recommend() -> str:
         return "qwen2.5:0.5b"
     if r < 12:
         return "qwen2.5:1.5b"
-    if r < 20:
-        return "qwen2.5:3b"
     return "qwen2.5:7b"
+
+
+def app_version() -> str:
+    try:
+        text = (MASCOT_DIR / "clawd" / "__init__.py").read_text(encoding="utf-8")
+    except OSError:
+        return "desconocida"
+    m = re.search(r'__version__\s*=\s*"([^"]+)"', text)
+    return m.group(1) if m else "desconocida"
+
+
+def claude_settings() -> Path:
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
+    return Path(base) / "settings.json"
+
+
+def claude_connected() -> bool:
+    """Solo lectura: ¿settings.json de Claude Code tiene hooks de Clawd?"""
+    try:
+        data = json.loads(claude_settings().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    hooks = data.get("hooks") if isinstance(data, dict) else None
+    if not isinstance(hooks, dict):
+        return False
+    for groups in hooks.values():
+        if not isinstance(groups, list):
+            continue
+        for group in groups:
+            if not isinstance(group, dict):
+                continue
+            for hook in group.get("hooks") or []:
+                if isinstance(hook, dict) and re.search(r"clawd[/\\]bridge\.py|clawd-bridge", str(hook.get("command", ""))):
+                    return True
+    return False
+
+
+def configured() -> dict:
+    """Modelo y API con los que se instaló el servicio (si existe la unidad)."""
+    try:
+        text = UNIT.read_text(encoding="utf-8")
+    except OSError:
+        return {}
+    model = re.search(r"^Environment=MASCOT_OLLAMA_MODEL=(\S+)$", text, re.M)
+    api = re.search(r"^Environment=MASCOT_API=(\S+)$", text, re.M)
+    return {"model": model.group(1) if model else None, "api": api.group(1) if api else None}
 
 
 def detect_pm() -> str:
@@ -99,11 +158,16 @@ def status() -> dict:
             parts = line.split()
             if parts:
                 models.append(parts[0])
+    cfg = configured()
     return {
         "deps_ok": deps, "deps_missing": (not deps),
         "ollama": has("ollama"), "ram": ram_gb(), "recommend": recommend(),
         "service": svc or "apagada", "installed": APP.exists(),
         "models": models, "pm": detect_pm(), "port": PORT,
+        "version": app_version(),
+        "catalog": {"local": MODELS, "cloud": CLOUD_MODELS},
+        "claude": has("claude"), "claude_connected": claude_connected(),
+        "configured_model": cfg.get("model"), "configured_api": cfg.get("api"),
     }
 
 
@@ -240,6 +304,14 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if ctype.startswith("text/html"):
+            self.send_header("Content-Security-Policy",
+                             "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+                             "script-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; "
+                             "base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
 
@@ -255,7 +327,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(403, b"forbidden", "text/plain"); return
         if self.path.startswith("/api/status"):
             self._send(200, json.dumps(status()).encode(), "application/json")
-        elif self.path.startswith("/clawd.png"):
+        elif self.path.startswith("/clawd.png") or self.path.startswith("/favicon.ico"):
             img = (ROOT / "clawd-official.png").read_bytes()
             self._send(200, img, "image/png")
         else:

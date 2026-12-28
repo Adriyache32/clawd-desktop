@@ -1,5 +1,19 @@
 # Cambios
 
+## 6.3.5
+
+Cambios menores sobre la línea 6.3.
+
+- Instalador web rediseñado como flujo de 4 pasos (Sistema, Modelo, Instalación, Conexión): navegación lateral con estado, panel de diagnóstico del equipo, registro de acciones con tiempo transcurrido, resumen antes de instalar y confirmación de desinstalación en la propia página.
+- La UI usa solo el estado real de `/api/status`: sin estrellas de «inteligencia», emojis, gradientes ni recursos externos. Añade `aria-live`, foco visible y `prefers-reduced-motion`.
+- Catálogo del instalador: `qwen2.5:3b` fuera por licencia de investigación; los modelos muestran tamaño, nivel y licencia. Nube separada como NVIDIA NIM (sin descarga local) con `clawd key nvidia <clave>`.
+- Backend del instalador: `version`, catálogo, detección de Claude conectado, modelo configurado en la unidad systemd; cabeceras `Content-Security-Policy`, `nosniff`, `no-store` y `Referrer-Policy`; icono en `/favicon.ico`.
+- `clawd --version` muestra la versión del módulo (también `-V` y `version`).
+- Esquema de versiones de tres números documentado en `docs/PROCESO.md`: mayor, mejora o arreglos, cambios menores.
+- Copy visible: «Super poder» pasa a «Modo autónomo» y las etiquetas visibles de «Consejo» pasan a «Revisión por varios modelos». Los comandos `super` y `consejo` siguen funcionando como alias.
+- Documentación y paquete actualizados a 6.3.5.
+- 17 tests nuevos (versión, instalador web); suite: 140.
+
 ## 6.3.0
 
 Salida: README de aterrizaje, comparación honesta, kit de lanzamiento y `.deb`.

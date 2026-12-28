@@ -1,6 +1,6 @@
-# Kit de lanzamiento (v6.3.0)
+# Kit de lanzamiento (v6.3.5)
 
-Antes de publicar: release `v6.3.0` con el `.deb` adjunto, CI en verde y
+Antes de publicar: release `v6.3.5` con el `.deb` adjunto, CI en verde y
 `sha256` del paquete en las notas. Responde los comentarios como mantenedor,
 sin defender de más: si algo no lo hace, dilo.
 
@@ -129,7 +129,7 @@ borrador para cuando exista un paquete publicado (PyPI/npm) del servidor
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.Adriyache32/clawd-desktop",
   "description": "Read-only status, extensions and local coder recommendation from Clawd Desktop.",
-  "version": "6.3.0",
+  "version": "6.3.5",
   "repository": {
     "url": "https://github.com/Adriyache32/clawd-desktop",
     "source": "github"
@@ -138,7 +138,7 @@ borrador para cuando exista un paquete publicado (PyPI/npm) del servidor
     {
       "registryType": "pypi",
       "identifier": "clawd-desktop",
-      "version": "6.3.0",
+      "version": "6.3.5",
       "transport": { "type": "stdio" }
     }
   ]
