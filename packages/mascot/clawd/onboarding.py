@@ -5,7 +5,7 @@ RAM, Node, git) y `autosetup()` aplica valores seguros por defecto:
 
 - conecta Claude Code (hooks, statusline y aprobaciones desde la burbuja);
 - activa el Guardián en modo vigilante;
-- elige el mejor cerebro disponible para el chat y la revisión por varios modelos;
+- elige el mejor modelo disponible para el chat y la revisión por varios modelos;
 - instala las skills de Clawd (en español);
 - opcional: el paquete de plugins Esencial (necesita internet).
 
@@ -39,10 +39,10 @@ TUTORIAL = [
     ("council", "Pide una segunda opinión",
      "La revisión por varios modelos hace que varias IA opinen por separado y una síntesis reúna: ideal para decisiones de diseño.",
      "Abrir revisión por varios modelos", "page:council"),
-    ("extensions", "Dale superpoderes a Claude",
+    ("extensions", "Amplía a Claude con extensiones",
      "Instala plugins, servidores MCP y skills con un clic. El paquete Esencial es un buen comienzo.",
      "Ver Extensiones", "page:extensions"),
-    ("models", "Elige el cerebro de Clawd",
+    ("models", "Elige el modelo de Clawd",
      "Clawd usa Ollama si lo tienes, o modelos gratis en la nube. Pega una clave gratis para respuestas mucho mejores.",
      "Ver Modelos", "page:models"),
 ]
@@ -126,7 +126,7 @@ def autosetup(cfg: dict, plugins: bool = False, progress=None) -> list[tuple[boo
     brain = choose_brain(cfg.get("prefer_local", True))
     if brain:
         cfg["brain"] = brain
-        steps.append((True, f"Cerebro de Clawd: {P.label(brain)}"))
+        steps.append((True, f"Modelo de Clawd: {P.label(brain)}"))
     else:
         steps.append((False, "No encontré modelos; agrega una clave gratis en Modelos"))
     say("Instalando skills…")

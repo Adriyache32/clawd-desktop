@@ -1,15 +1,15 @@
 # Comparación honesta
 
-Última revisión: v6.3.5 (2026-12-28). Los datos de otros proyectos cambian;
+Última revisión: v6.4.0 (2026-12-28). Los datos de otros proyectos cambian;
 revisa siempre su README y sus releases.
 
 ## Clawd Desktop vs Clawd on Desk
 
-| Capacidad | Clawd Desktop 6.3.5 | Clawd on Desk | Lectura honesta |
+| Capacidad | Clawd Desktop 6.4.0 | Clawd on Desk | Lectura honesta |
 |---|---|---|---|
 | Qué es | Copiloto de escritorio en Python + GTK3 | Mascota de escritorio en Electron | Enfoques distintos: uno liviano y de línea de comandos, el otro una app multiplataforma completa |
 | Plataformas | Linux (X11 y XWayland) | Windows, macOS y Linux; además Remote SSH y WSL | Ellos cubren mucho más terreno |
-| Agentes | Claude Code completo; OpenCode y Codex en lectura y extensiones | Más de 20 agentes, cada uno con su nivel de soporte | Ellos tienen mucha más integración por agente |
+| Agentes | Claude Code completo; OpenCode y Codex en lectura, trabajo activo y extensiones | Más de 20 agentes, cada uno con su nivel de soporte | Ellos tienen mucha más integración por agente |
 | Permisos | Burbuja Permitir / Siempre / Denegar para Claude Code; Guardián con niveles y bloqueo de comandos | Burbuja de permisos, atajo global y auto-aprobación para varios agentes | Empatamos en Claude Code; ellos tienen más agentes y automatización |
 | Remoto y móvil | No | Telegram, Feishu/Lark, Slack y PWA de solo lectura | Nos falta; no está en la hoja de ruta actual |
 | Temas e idiomas | Un personaje propio; documentación y skills en español | Temas, importación de mascotas y UI en 7 idiomas | Ellos tienen más personalización |

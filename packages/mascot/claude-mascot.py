@@ -36,6 +36,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clawd import __version__, bridge, notify  # noqa: E402
+from clawd import activity as ACT  # noqa: E402
 from clawd import providers  # noqa: E402
 from clawd.agent import Task, TaskQueue  # noqa: E402
 from clawd.core import Hub, fmt_when, short  # noqa: E402
@@ -342,7 +343,7 @@ def brain_ask(prompt: str, history: list, cfg: dict) -> str:
         return ollama_ask(prompt, history)
     chain = brain_chain(cfg)
     if not chain:
-        return ("Aún no tengo cerebro: abre Modelos en el Centro de mando y pega una clave gratis "
+        return ("Aún no tengo modelo: abre Modelos en el Centro de mando y pega una clave gratis "
                 "(Google AI Studio o Groq), o instala Ollama.")
     if chain[0]["provider"] == "ollama":
         reply = ollama_ask(prompt, history, chain[0]["model"])
@@ -637,7 +638,7 @@ class Clawd(Gtk.Window):
         self.mode = "idle"; self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
         self.last_sync = None; self.drag = None; self.press = None
         self.quiet_until = 0.0; self.happy_until = 0.0; self.pet_cooldown = 0.0; self.muted_until = 0.0
-        self.idle = 0; self.audio = False; self.opencode = False; self.players = ""
+        self.idle = 0; self.audio = False; self.opencode = False; self.activity = None; self.players = ""
         self.history: list = []
         self.headline_shown = False
         self.buttons: list[tuple[float, float, float, float, str]] = []
@@ -778,6 +779,8 @@ class Clawd(Gtk.Window):
         running = next((t for t in self.queue.tasks if t.status == "running"), None)
         if not line and running and running.log:
             line = f"Agente · {short(running.log[-1]['text'], 70)}"
+        if not line and self.activity:
+            line = ACT.bubble_line(self.activity)
         if line and line != self.full_text:
             self.full_text = line; self.shown = len(line); self.headline_shown = True
         elif not line and self.headline_shown:
@@ -866,11 +869,17 @@ class Clawd(Gtk.Window):
     def _watch(self) -> None:
         while True:
             # Un sensor que falla no debe matar al resto del bucle.
-            for name, sensor in (("idle", idle_ms), ("audio", audio_playing), ("opencode", opencode_active)):
+            for name, sensor in (("idle", idle_ms), ("audio", audio_playing)):
                 try:
                     setattr(self, name, sensor())
                 except Exception:  # noqa: BLE001
                     pass
+            try:
+                act = ACT.detect(self.hub)
+                self.activity = act.to_dict() if act else None
+                self.opencode = bool(act and act.agent == "opencode")
+            except Exception:  # noqa: BLE001
+                self.activity = None
             now = time.monotonic()
             if PROPS.exists() and now - getattr(self, "_mc_at", 0.0) > 60:
                 try:
@@ -968,12 +977,12 @@ class Clawd(Gtk.Window):
             self.happy_until = max(self.happy_until, time.monotonic() + 0.2)
         if mood == "worried":
             return "worried"
+        if self.activity:
+            return "work"
         if self.idle > SLEEP_AFTER_MS:
             return "sleep"
         if self.audio:
             return "music"
-        if self.opencode:
-            return "work"
         return "idle"
 
     def _draw_clawd(self, cr, oy: float) -> None:
@@ -1298,7 +1307,7 @@ class Clawd(Gtk.Window):
         text = row[0] if row else None
         if text and text != self.last_sync:
             self.last_sync = text
-            self._type("📣 " + clean(text))
+            self._type(clean(text))
         return True
 
     def shutdown(self) -> None:

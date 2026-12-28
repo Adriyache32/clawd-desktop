@@ -14,7 +14,7 @@ from clawd import __version__, bridge  # noqa: E402
 class VersionTests(unittest.TestCase):
     def test_tres_numeros(self):
         self.assertRegex(__version__, r"^\d+\.\d+\.\d+$")
-        self.assertEqual(__version__, "6.3.5")
+        self.assertEqual(__version__, "6.4.0")
 
     def test_cli_version(self):
         buf = io.StringIO()

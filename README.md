@@ -37,11 +37,11 @@ Quien usa Claude Code todo el día conoce estos dolores:
 - **Claude Code es el agente completo.** En OpenCode y Codex Clawd lee sesiones y configura extensiones; la burbuja de permisos y el Guardián son de Claude Code.
 - **El modelo local depende de tu RAM.** `clawd models --coder` elige por RAM libre; con 2 GB libres usa `qwen2.5-coder:1.5b` y no promete modelos grandes.
 - **Sin telemetría.** Nada sale de tu PC salvo que elijas un proveedor en la nube o una voz de red.
-- **Es software temprano.** Hay 123 tests y CI, pero faltan funciones que otros proyectos de mascotas ya tienen.
+- **Es software temprano.** Hay 154 tests y CI, pero faltan funciones que otros proyectos de mascotas ya tienen.
 
 ## Comparación honesta
 
-| | Clawd Desktop 6.3.5 | Clawd on Desk |
+| | Clawd Desktop 6.4.0 | Clawd on Desk |
 |---|---|---|
 | Base | Python + GTK3, sin Electron | Electron |
 | Plataformas | Linux (X11/XWayland) | Windows, macOS y Linux; SSH y WSL |
@@ -146,7 +146,7 @@ Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nue
 
 | Sección | Qué tiene |
 |---|---|
-| Resumen | Límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
+| Resumen | Trabajo activo de Claude Code, OpenCode y Codex; límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
 | Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
 | Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
 | Revisión por varios modelos | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
@@ -226,7 +226,7 @@ Cada cambio de configuración deja un respaldo y las skills instaladas por Clawd
 
 ## La mascota
 
-Además de vigilar a Claude, Clawd sigue siendo una mascota: se sienta a teclear cuando Claude trabaja, levanta los brazos cuando necesita tu atención, se preocupa cuando hay un atasco, celebra cuando termina, duerme cuando no usas el PC y se pone audífonos si suena música.
+Además de vigilar a los tres agentes, Clawd sigue siendo una mascota: se sienta a teclear cuando Claude, OpenCode o Codex trabajan y la burbuja dice en qué proyecto, levanta los brazos cuando necesita tu atención, se preocupa cuando hay un atasco, celebra cuando termina, duerme cuando no usas el PC y se pone audífonos si suena música.
 
 Escribe en la barra bajo Clawd:
 

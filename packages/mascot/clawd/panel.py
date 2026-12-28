@@ -21,69 +21,89 @@ gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 
 from . import __version__  # noqa: E402
+from . import activity as A  # noqa: E402
 from .agent import MODES, Task  # noqa: E402
 from .core import fmt_clock, fmt_duration, fmt_when, short  # noqa: E402
 from .panel_more import MorePages  # noqa: E402
 
 C = {
-    "bg": "#1A1918", "surface": "#232220", "surface2": "#2C2A27", "border": "#3A3733",
-    "text": "#ECE9E2", "muted": "#A29D92", "orange": "#D97757", "orange2": "#E8906F",
-    "green": "#7DB884", "yellow": "#E3B65B", "red": "#E26D5F", "blue": "#7DA3D8",
+    "bg": "#141312", "surface": "#1b1916", "surface2": "#24211d", "border": "#34302a",
+    "text": "#efeae0", "muted": "#a39c8f", "orange": "#e07a54", "orange2": "#ef9a76",
+    "green": "#8fbf8f", "yellow": "#e3b65b", "red": "#de756b", "blue": "#8aa9cf",
 }
 
 CSS = f"""
 window.clawd-panel, .clawd-panel {{ background-color: {C['bg']}; color: {C['text']}; }}
-.clawd-panel * {{ font-family: "Inter", "Cantarell", "DejaVu Sans", sans-serif; }}
-.clawd-panel headerbar {{ background: {C['bg']}; border-bottom: 1px solid {C['border']}; box-shadow: none;
-    padding: 6px 12px; min-height: 44px; }}
-.clawd-panel headerbar .title {{ font-weight: 700; font-size: 15px; color: {C['text']}; }}
-.clawd-panel headerbar .subtitle {{ color: {C['muted']}; font-size: 12px; }}
-.sidebar {{ background-color: {C['surface']}; border-right: 1px solid {C['border']}; padding: 12px 8px; }}
-.navbtn {{ background: transparent; border: none; box-shadow: none; color: {C['muted']}; padding: 9px 14px;
-    border-radius: 8px; font-size: 14px; }}
+.clawd-panel *, headerbar * {{ font-family: "Inter", "Cantarell", "DejaVu Sans", sans-serif; }}
+headerbar, .clawd-panel headerbar {{ background-image: none; background-color: {C['bg']};
+    border-bottom: 1px solid {C['border']}; box-shadow: none; padding: 6px 10px; min-height: 46px; }}
+headerbar .title {{ font-weight: 700; font-size: 14px; color: {C['text']}; }}
+headerbar .subtitle {{ color: {C['muted']}; font-size: 11.5px; }}
+.sidebar {{ background-color: {C['surface']}; border-right: 1px solid {C['border']}; padding: 16px 10px 12px 10px; }}
+.sidebar separator {{ background-color: {C['border']}; margin: 8px 8px; min-height: 1px; }}
+.navbtn {{ background-image: none; background-color: transparent; border: none; border-left: 2px solid transparent;
+    box-shadow: none; color: {C['muted']}; padding: 8px 12px 8px 12px; border-radius: 0 6px 6px 0;
+    font-size: 13.5px; }}
 .navbtn:hover {{ background-color: {C['surface2']}; color: {C['text']}; }}
-.navbtn.active {{ background-color: alpha({C['orange']}, 0.16); color: {C['orange2']}; font-weight: 600; }}
-.navbadge {{ background-color: {C['orange']}; color: #1A1918; border-radius: 9px; padding: 0 7px;
-    font-size: 11px; font-weight: 700; min-width: 10px; }}
-.brand {{ font-size: 18px; font-weight: 800; color: {C['orange']}; padding: 4px 14px 14px 14px; }}
-.ver {{ color: {C['muted']}; font-size: 11px; padding: 0 14px; }}
-.page {{ padding: 22px 26px; }}
-.h1 {{ font-size: 22px; font-weight: 800; color: {C['text']}; }}
-.h2 {{ font-size: 13px; font-weight: 700; color: {C['muted']}; letter-spacing: 1px; }}
-.lead {{ color: {C['muted']}; font-size: 13px; }}
-.card {{ background-color: {C['surface']}; border: 1px solid {C['border']}; border-radius: 14px; padding: 16px; }}
-.card.attention {{ border-color: alpha({C['orange']}, 0.7); background-color: alpha({C['orange']}, 0.07); }}
-.card.crit {{ border-color: alpha({C['red']}, 0.8); background-color: alpha({C['red']}, 0.08); }}
-.stat-num {{ font-size: 26px; font-weight: 800; color: {C['text']}; }}
+.navbtn.active {{ background-color: alpha({C['orange']}, 0.12); border-left: 2px solid {C['orange']};
+    color: {C['orange2']}; font-weight: 600; }}
+.navbadge {{ background-color: {C['orange']}; color: #131210; border-radius: 9px; padding: 0 7px;
+    font-size: 10.5px; font-weight: 700; min-width: 10px; }}
+.brand-name {{ font-size: 16px; font-weight: 700; color: {C['text']}; }}
+.brand-sub {{ font-size: 11px; color: {C['muted']}; }}
+.ver {{ color: {C['muted']}; font-size: 10.5px; padding: 0 10px; }}
+.page {{ padding: 26px 32px 32px 32px; }}
+.h1 {{ font-size: 23px; font-weight: 700; color: {C['text']}; }}
+.h2 {{ font-size: 11px; font-weight: 700; color: {C['muted']}; }}
+.lead {{ color: {C['muted']}; font-size: 13.5px; }}
+.card {{ background-color: {C['surface']}; border: 1px solid {C['border']}; border-radius: 10px; padding: 18px; }}
+.card.attention {{ border-color: alpha({C['orange']}, 0.55); background-color: alpha({C['orange']}, 0.06); }}
+.card.crit {{ border-color: alpha({C['red']}, 0.65); background-color: alpha({C['red']}, 0.07); }}
+.stat-num {{ font-size: 28px; font-weight: 700; color: {C['text']}; }}
 .stat-label {{ color: {C['muted']}; font-size: 12px; }}
-.title {{ font-weight: 700; font-size: 15px; }}
+.title {{ font-weight: 600; font-size: 14.5px; color: {C['text']}; }}
 .muted {{ color: {C['muted']}; }}
 .small {{ font-size: 12px; }}
-.mono {{ font-family: "JetBrains Mono", "DejaVu Sans Mono", monospace; font-size: 12px; }}
-.pill {{ border-radius: 999px; padding: 2px 10px; font-size: 11px; font-weight: 700; }}
-.pill.thinking, .pill.tool, .pill.running {{ background-color: alpha({C['blue']}, 0.18); color: {C['blue']}; }}
-.pill.waiting, .pill.queued {{ background-color: alpha({C['orange']}, 0.2); color: {C['orange2']}; }}
-.pill.done {{ background-color: alpha({C['green']}, 0.18); color: {C['green']}; }}
-.pill.error, .pill.failed {{ background-color: alpha({C['red']}, 0.18); color: {C['red']}; }}
+.mono {{ font-family: "DejaVu Sans Mono", monospace; font-size: 12px; }}
+.pill {{ border-radius: 999px; padding: 2px 9px; font-size: 10.5px; font-weight: 700; }}
+.pill.thinking, .pill.tool, .pill.running {{ background-color: alpha({C['blue']}, 0.16); color: {C['blue']}; }}
+.pill.waiting, .pill.queued {{ background-color: alpha({C['orange']}, 0.18); color: {C['orange2']}; }}
+.pill.done {{ background-color: alpha({C['green']}, 0.16); color: {C['green']}; }}
+.pill.error, .pill.failed {{ background-color: alpha({C['red']}, 0.16); color: {C['red']}; }}
 .pill.idle, .pill.cancelled, .pill.compacting {{ background-color: {C['surface2']}; color: {C['muted']}; }}
-.pill.risk-alto {{ background-color: alpha({C['red']}, 0.2); color: {C['red']}; }}
-.pill.risk-medio {{ background-color: alpha({C['yellow']}, 0.2); color: {C['yellow']}; }}
-.pill.risk-bajo {{ background-color: alpha({C['green']}, 0.18); color: {C['green']}; }}
-.chip {{ background-color: {C['surface2']}; color: {C['muted']}; border-radius: 6px; padding: 1px 8px; font-size: 11px; }}
-button.primary {{ background-image: none; background-color: {C['orange']}; color: #1A1918; border: none;
-    border-radius: 9px; padding: 8px 16px; font-weight: 700; box-shadow: none; text-shadow: none; }}
-button.primary:hover {{ background-color: {C['orange2']}; }}
-button.primary:disabled {{ background-color: {C['surface2']}; color: {C['muted']}; }}
+.pill.risk-alto {{ background-color: alpha({C['red']}, 0.18); color: {C['red']}; }}
+.pill.risk-medio {{ background-color: alpha({C['yellow']}, 0.16); color: {C['yellow']}; }}
+.pill.risk-bajo {{ background-color: alpha({C['green']}, 0.16); color: {C['green']}; }}
+.chip {{ background-color: {C['surface2']}; color: {C['muted']}; border-radius: 5px; padding: 1px 7px; font-size: 11px; }}
+button.primary {{ background-image: none; background-color: {C['orange']}; color: #131210; border: 1px solid {C['orange']};
+    border-radius: 8px; padding: 7px 14px; font-weight: 600; box-shadow: none; text-shadow: none; }}
+button.primary:hover {{ background-color: {C['orange2']}; border-color: {C['orange2']}; }}
+button.primary:active {{ background-color: {C['orange']}; }}
+button.primary:disabled {{ background-color: {C['surface2']}; border-color: {C['border']}; color: {C['muted']}; }}
 button.ghost {{ background-image: none; background-color: {C['surface2']}; color: {C['text']};
-    border: 1px solid {C['border']}; border-radius: 9px; padding: 6px 12px; box-shadow: none; text-shadow: none; }}
-button.ghost:hover {{ border-color: {C['muted']}; }}
-button.danger {{ background-image: none; background-color: alpha({C['red']}, 0.16); color: {C['red']};
-    border: 1px solid alpha({C['red']}, 0.5); border-radius: 9px; padding: 6px 12px; box-shadow: none; text-shadow: none; }}
+    border: 1px solid {C['border']}; border-radius: 8px; padding: 6px 12px; font-weight: 500;
+    box-shadow: none; text-shadow: none; }}
+button.ghost:hover {{ border-color: {C['muted']}; background-color: {C['surface']}; }}
+button.danger {{ background-image: none; background-color: alpha({C['red']}, 0.14); color: {C['red']};
+    border: 1px solid alpha({C['red']}, 0.45); border-radius: 8px; padding: 6px 12px; font-weight: 500;
+    box-shadow: none; text-shadow: none; }}
+button.danger:hover {{ background-color: alpha({C['red']}, 0.22); }}
 entry, textview, textview text, spinbutton, combobox button, .clawd-panel filechooserbutton button {{
     background-image: none; background-color: {C['surface2']}; color: {C['text']}; border: 1px solid {C['border']};
-    border-radius: 9px; box-shadow: none; caret-color: {C['orange']}; }}
+    border-radius: 8px; box-shadow: none; caret-color: {C['orange']}; }}
+entry:focus, textview:focus, spinbutton:focus, combobox button:focus {{ border-color: alpha({C['orange']}, 0.7); }}
 textview {{ padding: 10px; }}
-textview text {{ border: none; }}
+textview text {{ border: none; background-color: transparent; }}
+spinbutton entry {{ border: none; background-color: transparent; }}
+spinbutton button {{ background-image: none; background-color: transparent; border: none; box-shadow: none;
+    color: {C['muted']}; padding: 0 5px; min-width: 22px; }}
+spinbutton button:hover {{ background-color: {C['surface']}; color: {C['text']}; }}
+combobox arrow, filechooserbutton arrow {{ background-image: none; background-color: transparent; border: none;
+    box-shadow: none; color: {C['text']}; -gtk-icon-shadow: none; min-width: 16px; min-height: 16px; }}
+combobox window.popup, popover {{ background-color: {C['surface']}; border: 1px solid {C['border']}; }}
+menu, .menu {{ background-color: {C['surface']}; border: 1px solid {C['border']}; padding: 4px; }}
+menuitem {{ padding: 6px 12px; color: {C['text']}; }}
+menuitem:hover {{ background-color: {C['surface2']}; }}
 scrolledwindow, viewport, list, list row {{ background-color: transparent; }}
 list row {{ padding: 0; }}
 list row:hover {{ background-color: transparent; }}
@@ -93,12 +113,23 @@ levelbar block.filled {{ background-color: {C['blue']}; border: none; border-rad
 levelbar block.filled.high {{ background-color: {C['yellow']}; }}
 levelbar block.filled.full {{ background-color: {C['red']}; }}
 levelbar block.empty {{ background-color: transparent; border: none; }}
-switch {{ background-color: {C['surface2']}; border: 1px solid {C['border']}; }}
-switch:checked {{ background-color: {C['orange']}; }}
-switch slider {{ background-color: {C['text']}; border: none; }}
+switch {{ background-image: none; background-color: {C['surface2']}; border: 1px solid {C['border']};
+    border-radius: 999px; box-shadow: none; }}
+switch:checked {{ background-image: none; background-color: {C['orange']}; border-color: {C['orange']}; }}
+switch slider {{ background-image: none; background-color: #f2eee6; border: none; border-radius: 999px;
+    box-shadow: 0 1px 2px alpha(black, 0.35); }}
+switch:disabled {{ opacity: 0.5; }}
+check, radio {{ background-image: none; background-color: {C['surface2']}; border: 1px solid {C['border']};
+    box-shadow: none; color: {C['text']}; }}
+check:checked, radio:checked {{ background-image: none; background-color: {C['orange']};
+    border-color: {C['orange']}; color: #131210; }}
+check:backdrop, radio:backdrop {{ background-image: none; }}
+scrollbar slider {{ background-color: alpha({C['muted']}, 0.30); border-radius: 6px; min-width: 8px; min-height: 8px; }}
+scrollbar slider:hover {{ background-color: alpha({C['muted']}, 0.55); }}
+tooltip, tooltip.background {{ background-color: {C['surface2']}; color: {C['text']}; border: 1px solid {C['border']}; }}
 .logline {{ padding: 3px 0; }}
-.empty {{ color: {C['muted']}; font-size: 14px; padding: 30px; }}
-separator {{ background-color: {C['border']}; }}
+.empty {{ color: {C['muted']}; font-size: 13px; padding: 28px; }}
+separator {{ background-color: {C['border']}; min-height: 1px; }}
 """
 
 
@@ -247,6 +278,35 @@ class Ring(Gtk.DrawingArea):
         return False
 
 
+class BrandMark(Gtk.DrawingArea):
+    """Marca pequeña: la mascota en miniatura, sin glifos de fuente."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.set_size_request(30, 30)
+        self.set_valign(Gtk.Align.CENTER)
+        self.connect("draw", self._draw)
+
+    def _draw(self, _w, cr) -> bool:
+        cr.set_source_rgb(*rgb(C["orange"]))
+        cr.new_sub_path()
+        cr.arc(16, 15, 11, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgb(*rgb(C["orange"]))
+        for x in (10, 17):
+            cr.rectangle(x, 26, 5, 4)
+            cr.fill()
+        cr.set_source_rgb(*rgb(C["bg"]))
+        for cx in (12.5, 19.5):
+            cr.arc(cx, 14, 2.5, 0, 2 * math.pi)
+            cr.fill()
+        cr.set_source_rgb(*rgb(C["text"]))
+        for cx in (12.0, 19.0):
+            cr.arc(cx, 13.2, 0.8, 0, 2 * math.pi)
+            cr.fill()
+        return False
+
+
 class Panel(MorePages, Gtk.Window):
     def __init__(self, app) -> None:
         super().__init__(title="Clawd · Centro de mando")
@@ -268,15 +328,25 @@ class Panel(MorePages, Gtk.Window):
         hb.set_title("Centro de mando")
         self.subtitle_set = hb.set_subtitle
         self.set_titlebar(hb)
-        self.new_task_btn = button("＋ Nueva tarea", "primary", lambda: self.show_page("agent", focus=True))
+        self.new_task_btn = button("+ Nueva tarea", "primary", lambda: self.show_page("agent", focus=True))
         hb.pack_end(self.new_task_btn)
 
         root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         self.add(root)
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         side.get_style_context().add_class("sidebar")
-        side.set_size_request(210, -1)
-        side.pack_start(label("✻ Clawd", "brand"), False, False, 0)
+        side.set_size_request(222, -1)
+        brand = Gtk.Box(spacing=9)
+        brand.set_margin_start(8)
+        brand.set_margin_end(8)
+        brand.set_margin_bottom(14)
+        brand.pack_start(BrandMark(), False, False, 0)
+        brand_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        brand_col.set_valign(Gtk.Align.CENTER)
+        brand_col.pack_start(label("Clawd", "brand-name"), False, False, 0)
+        brand_col.pack_start(label("Centro de mando", "brand-sub"), False, False, 0)
+        brand.pack_start(brand_col, True, True, 0)
+        side.pack_start(brand, False, False, 0)
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.nav: dict[str, tuple[Gtk.Button, Gtk.Label]] = {}
         pages = [("overview", "Resumen", self._build_overview), ("sessions", "Sesiones", self._build_sessions),
@@ -310,7 +380,10 @@ class Panel(MorePages, Gtk.Window):
             scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
             scroller.add(page)
             self.stack.add_named(scroller, key)
-        side.pack_end(label(f"v{__version__} · local, sin telemetría", "ver"), False, False, 0)
+        ver = label(f"v{__version__} · local, sin telemetría", "ver")
+        ver.set_margin_start(10)
+        ver.set_margin_top(8)
+        side.pack_end(ver, False, False, 0)
         root.pack_start(side, False, False, 0)
         root.pack_start(self.stack, True, True, 0)
         self.show_page("welcome" if not app.cfg.get("setup_done") else "overview")
@@ -361,7 +434,9 @@ class Panel(MorePages, Gtk.Window):
 
     # ------------------------------------------------------------------ resumen
     def _build_overview(self) -> Gtk.Box:
-        page = self._page("Resumen", "Todo lo que pasa en tus sesiones de Claude Code, de un vistazo.")
+        page = self._page("Resumen", "Lo que pasa en tus sesiones y en los agentes que están trabajando, de un vistazo.")
+        self.activity_card = card(spacing=0)
+        page.pack_start(self.activity_card, False, False, 0)
         top = Gtk.Box(spacing=14, homogeneous=False)
         self.ring5, self.ring5_text = Ring(), label("", "small", "muted", wrap=True)
         self.ring7, self.ring7_text = Ring(), label("", "small", "muted", wrap=True)
@@ -398,6 +473,51 @@ class Panel(MorePages, Gtk.Window):
         page.pack_start(self.alert_box, False, False, 0)
         return page
 
+    def _refresh_activity_card(self) -> None:
+        act = getattr(self.app, "activity", None)
+        if not self._changed("activity_card", act or {}):
+            return
+        self._clear(self.activity_card)
+        ctx = self.activity_card.get_style_context()
+        (ctx.add_class if act else ctx.remove_class)("attention")
+        row = Gtk.Box(spacing=12)
+        dot = Gtk.Label()
+        dot.set_markup(f"<span foreground='{C['green'] if act else C['muted']}'>●</span>")
+        dot.set_valign(Gtk.Align.START)
+        dot.set_margin_top(3)
+        row.pack_start(dot, False, False, 0)
+        col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        if act:
+            name = act.get("name") or A.NAMES.get(act.get("agent", ""), "Agente")
+            proj = act.get("project") or ""
+            title = f"{name} trabajando en {proj}" if proj and proj != "sin proyecto" else f"{name} trabajando"
+            meta = A.help_text(act)
+            if act.get("detail"):
+                meta = f"{act['detail']}. {meta}"
+            col.pack_start(label(title, "title"), False, False, 0)
+            col.pack_start(label(meta, "small", "muted", wrap=True), False, False, 0)
+            if act.get("source"):
+                col.pack_start(label(f"detectado por {act['source']}", "small", "muted"), False, False, 0)
+        else:
+            col.pack_start(label("Ningún agente trabajando ahora", "title"), False, False, 0)
+            col.pack_start(label("Vigilo Claude Code, OpenCode y Codex. Cuando detecte trabajo, aparece aquí "
+                                 "y la mascota se pone a teclear.", "small", "muted", wrap=True), False, False, 0)
+        row.pack_start(col, True, True, 0)
+        if act:
+            actions = Gtk.Box(spacing=8)
+            actions.set_valign(Gtk.Align.CENTER)
+            cwd = act.get("cwd") or ""
+            if cwd and os.path.isdir(cwd):
+                actions.pack_start(button("Abrir carpeta", "ghost", lambda d=cwd: self._open(d)), False, False, 0)
+            if act.get("agent") == "claude":
+                actions.pack_start(button("Ver sesiones", "ghost", lambda: self.show_page("sessions")),
+                                   False, False, 0)
+            actions.pack_start(button("Pedir revisión", "primary", lambda: self.show_page("council")),
+                               False, False, 0)
+            row.pack_end(actions, False, False, 0)
+        self.activity_card.pack_start(row, True, True, 0)
+        self.activity_card.show_all()
+
     def _usage_text(self, p: dict | None, label_txt: str, now: float) -> str:
         if not p:
             return "Sin datos todavía. Aparecen cuando usas Claude Code con la statusline de Clawd."
@@ -411,6 +531,7 @@ class Panel(MorePages, Gtk.Window):
         return " ".join(parts) or label_txt
 
     def _refresh_overview(self, snap: dict) -> None:
+        self._refresh_activity_card()
         now = snap["now"]
         proj = snap["usage"]["projection"]
         p5, p7 = proj.get("five_hour"), proj.get("seven_day")
@@ -727,7 +848,7 @@ class Panel(MorePages, Gtk.Window):
             self.task_detail.pack_start(label("Esperando que se reinicie tu límite de 5 horas.", "small", "muted"),
                                         False, False, 0)
         log = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        icons = {"text": ("✻", C["orange"]), "tool": ("›", C["blue"]), "error": ("✗", C["red"]),
+        icons = {"text": ("·", C["orange"]), "tool": ("›", C["blue"]), "error": ("✗", C["red"]),
                  "deny": ("⦸", C["yellow"]), "done": ("✓", C["green"]), "info": ("·", C["muted"]),
                  "init": ("·", C["muted"]), "warn": ("!", C["yellow"]), "raw": ("·", C["muted"]),
                  "consejo": ("◈", C["orange2"])}
@@ -942,4 +1063,7 @@ class Panel(MorePages, Gtk.Window):
             sub += f" · 5 h al {u['five_hour']:.0f}%"
         if need:
             sub += f" · {need} esperándote"
+        act = getattr(self.app, "activity", None)
+        if act and act.get("name"):
+            sub += f" · {act['name']} trabajando"
         self.subtitle_set(sub)
