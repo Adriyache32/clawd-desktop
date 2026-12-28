@@ -14,7 +14,7 @@ describir en una frase.
 | 6.0.0 | publicado | `clawd connect` y `clawd doctor` para Claude Code, OpenCode y Codex; NOTICE; copy sin relleno |
 | 6.1.0 | publicado | Extensiones en el agente conectado |
 | 6.2.0 | publicado | Modelo local para programar |
-| 6.3.0 | pendiente | Documentación y salida |
+| 6.3.0 | publicado | Documentación y salida |
 
 ## Sprint 1 — 6.1.0, extensiones en el agente correcto
 

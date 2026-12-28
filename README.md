@@ -1,16 +1,16 @@
 # Clawd Desktop
 
-**El copiloto de escritorio para Claude Code.** Clawd, la mascota de Claude Code, vive sobre tus ventanas y vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, bloquea los comandos catastróficos, proyecta cuándo vas a chocar con el límite de 5 horas, lanza tareas como agente independiente en su propia rama de git y convoca un Consejo de varias IA gratuitas para decidir mejor.
+**Tu copiloto de escritorio para programar con IA.** Clawd vive sobre tus ventanas y vigila tus sesiones de Claude Code: te avisa cuando pide permiso o termina, bloquea lo catastrófico, proyecta tus límites, lanza tareas en su propia rama y te ayuda con modelos y extensiones. También detecta OpenCode y Codex y les instala MCP, skills y plugins.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
 ```
 
-Un comando, una pregunta, y queda todo configurado: Claude Code conectado, Guardián activo, un modelo gratuito adecuado a tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos.
+Un comando deja Claude Code conectado, Guardián activo, un modelo gratuito adecuado a tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos. Para programar en local: `clawd models --coder`. Paquete `.deb` reproducible en [`packaging/`](packaging/README.md).
 
 ![Centro de mando](docs/screenshots/panel-overview.png)
 
-> Clawd es un personaje de Anthropic. Este proyecto es un homenaje no oficial y no está afiliado ni respaldado por Anthropic.
+> Clawd es un personaje de Anthropic. Este proyecto es un homenaje no oficial y no está afiliado ni respaldado por Anthropic. Licencia del código: MIT; el personaje no está cubierto ([NOTICE](NOTICE)).
 
 ## El problema
 
@@ -27,13 +27,36 @@ Quien usa Claude Code todo el día conoce estos dolores:
 | Quieres delegar una tarea y seguir con lo tuyo | **Agente**: `claude -p` en segundo plano, en una rama `clawd/...`, con tope de gasto y modos plan / editar / automático |
 | Se te acabó el límite y la tarea queda a medias | Cola **"cuando se reinicie el límite"**: la tarea parte sola al reinicio |
 | Modo automático y miedo a un `rm -rf ~` | **Guardián**: hook PreToolUse que bloquea lo catastrófico y pregunta por lo riesgoso, aunque Claude esté en `auto` o `bypassPermissions` |
-| Una sola IA puede equivocarse en decisiones grandes | **Consejo**: varios modelos opinan por separado y una síntesis sintetiza en qué coinciden y en qué no |
+| Una sola IA puede equivocarse en decisiones grandes | **Revisión por varios modelos**: varias IA opinan por separado y una síntesis reúne coincidencias y diferencias |
 | Configurar MCP, plugins y skills es tedioso | **Extensiones**: paquetes con un clic (Esencial, Equipo, Seguridad, Web, Modo autónomo) y 7 skills en español |
 | No quieres pagar otra API | **Modelos**: 11 proveedores gratuitos o locales; Clawd elige por calidad disponible y pasa al siguiente si uno falla |
 
+## Límites honestos
+
+- **Linux primero.** Funciona en X11 y XWayland. No hay Wayland nativo (`gtk-layer-shell` queda fuera de esta versión) ni soporte para macOS o Windows.
+- **Claude Code es el agente completo.** En OpenCode y Codex Clawd lee sesiones y configura extensiones; la burbuja de permisos y el Guardián son de Claude Code.
+- **El modelo local depende de tu RAM.** `clawd models --coder` elige por RAM libre; con 2 GB libres usa `qwen2.5-coder:1.5b` y no promete modelos grandes.
+- **Sin telemetría.** Nada sale de tu PC salvo que elijas un proveedor en la nube o una voz de red.
+- **Es software temprano.** Hay 123 tests y CI, pero faltan funciones que otros proyectos de mascotas ya tienen.
+
+## Comparación honesta
+
+| | Clawd Desktop 6.3 | Clawd on Desk |
+|---|---|---|
+| Base | Python + GTK3, sin Electron | Electron |
+| Plataformas | Linux (X11/XWayland) | Windows, macOS y Linux; SSH y WSL |
+| Agentes | Claude Code completo; OpenCode y Codex en lectura + extensiones | Más de 20 agentes |
+| Permisos y Guardián | Burbuja + Guardián por niveles en Claude Code | Burbuja, atajo global y auto-aprobación para varios agentes |
+| Remoto/móvil | No | Telegram, Feishu/Lark, Slack y PWA |
+| Temas e idiomas | Un personaje; docs y skills en español | Temas, importación de mascotas y 7 idiomas |
+| Extensiones | MCP, plugins y skills por agente con respaldo y hash | Integraciones y temas |
+| Licencia | Código MIT; personaje fuera del MIT | Código AGPL-3.0; arte con derechos reservados |
+
+Ellos tienen más plataformas, agentes y comunidad. Clawd Desktop apuesta por ser liviano, auditable y con gestión verificable de extensiones. Tabla completa, incluyendo alternativas sin mascota: [docs/COMPARACION.md](docs/COMPARACION.md). Kit de lanzamiento: [docs/LANZAMIENTO.md](docs/LANZAMIENTO.md).
+
 ## Capturas
 
-Antes y después: v3 (mascota con chat), v4 (Centro de mando) y v5 (un clic, Guardián, Consejo, Modelos y Extensiones). Detalle en [docs/COMPARACION.md](docs/COMPARACION.md).
+Antes y después: v3 (mascota con chat), v4 (Centro de mando), v5 (un clic, Guardián, Modelos y Extensiones) y v6 (tres agentes, extensiones por agente y modelo local para programar).
 
 ![Comparación](docs/screenshots/comparacion.png)
 
@@ -41,8 +64,8 @@ Antes y después: v3 (mascota con chat), v4 (Centro de mando) y v5 (un clic, Gua
 |---|---|
 | ![Bienvenida](docs/screenshots/panel-welcome.png) | ![Tutorial](docs/screenshots/panel-tutorial.png) |
 | Configuración en un clic con el estado de tu equipo | Tutorial de 8 pasos, cada uno se prueba en vivo |
-| ![Consejo](docs/screenshots/panel-council.png) | ![Guardián](docs/screenshots/panel-guard.png) |
-| Varias IA opinan y una síntesis sintetiza | Niveles de protección y bloqueos recientes |
+| ![Revisión](docs/screenshots/panel-council.png) | ![Guardián](docs/screenshots/panel-guard.png) |
+| Varias IA opinan y una síntesis las reúne | Niveles de protección y bloqueos recientes |
 | ![Modelos](docs/screenshots/panel-models.png) | ![Extensiones](docs/screenshots/panel-extensions.png) |
 | Modelos recomendados para tu equipo, gratis | Plugins, MCP y skills por paquetes |
 | ![Permiso](docs/screenshots/pet-permission.png) | ![Sesiones](docs/screenshots/panel-sessions.png) |
@@ -82,6 +105,7 @@ clawd --panel               # abre el Centro de mando
 clawd uninstall             # desconecta y deja tu configuración como estaba
 clawd setup --auto          # configuración de un clic
 clawd models                # modelos recomendados para tu equipo
+clawd models --coder        # elige y configura modelo local para programar
 clawd key groq gsk_...      # guarda una clave gratis (archivo 0600)
 clawd consejo "¿SQLite o Postgres?"
 clawd ext pack esencial     # instala un paquete de plugins
@@ -95,8 +119,8 @@ Reinicia tus sesiones de Claude Code después de conectar.
 | Agente | Cómo lo vigila Clawd | Toca su configuración |
 |---|---|---|
 | **Claude Code** | Hooks y statusline en `~/.claude/settings.json` | Sí, con respaldo y `disconnect` |
-| **OpenCode** | Lee su base local; no necesita plugin | No |
-| **Codex** | Lee sus sesiones JSONL | No |
+| **OpenCode** | Lee su base local; no necesita plugin | Solo al usar `clawd ext add/rm` (con respaldo `.bak-*`) |
+| **Codex** | Lee sus sesiones JSONL | Solo al usar `clawd ext add/rm` (con respaldo `.bak-*`) |
 
 `clawd doctor` muestra el estado de los tres en una tabla.
 
@@ -123,7 +147,7 @@ Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nue
 | Resumen | Límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
 | Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
 | Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
-| Consejo | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
+| Revisión por varios modelos | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
 | Guardián | Nivel de protección, modo autónomo, probador de comandos y bloqueos recientes |
 | Extensiones | Paquetes de plugins, catálogo, servidores MCP y skills |
 | Modelos | Cerebro actual, recomendados para tu RAM y claves, proveedores gratuitos |
@@ -138,7 +162,7 @@ Una tarea del agente es una sesión de Claude Code sin terminal:
 - Corre `claude -p` con `--permission-mode plan|acceptEdits|auto`, `--max-budget-usd` y tu modelo.
 - Si la carpeta es un repo git, crea la rama `clawd/<tarea>-<id>` para que nada toque tu rama de trabajo.
 - Al terminar guarda resultado, costo y diffstat. Puedes repetirla, cancelarla o continuarla en la terminal con `claude --resume`.
-- Con el interruptor **Consejo**, varios modelos planifican antes de que Claude empiece y revisan el diff al terminar.
+- Con el interruptor **Revisión por varios modelos**, varias IA planifican antes de que Claude empiece y revisan el diff al terminar.
 - Desde el chat de la mascota: `! agrega tests para src/cart.ts`.
 
 ## Guardián
@@ -151,9 +175,9 @@ Un hook `PreToolUse` que responde en unos 60 ms y funciona aunque Claude esté e
 | Vigilante (por defecto) | Lo catastrófico (`rm -rf ~`, `mkfs`, `dd` a un disco, fork bombs, `push --force` a main) | Lo riesgoso: `sudo`, `curl \| sh`, leer `.env` o claves, `git reset --hard`... |
 | Estricto | Lo catastrófico y lo riesgoso | Cualquier comando que no reconozca como seguro |
 
-El **modo autónomo** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión del Consejo, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
+El **modo autónomo** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión por varios modelos, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
 
-## Consejo
+## Revisión por varios modelos
 
 Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de proveedores distintos, cada uno responde sin ver a los demás y una síntesis las reúne con coincidencias, diferencias y nivel de confianza. Úsalo desde el panel, con `consejo: <pregunta>` en el chat o con `clawd consejo`.
 
@@ -210,7 +234,7 @@ Escribe en la barra bajo Clawd:
 | `! <tarea>` | Lanza la tarea con el agente de Claude Code (o OpenCode si no hay `claude`) |
 | `abre youtube`, `abre la terminal`, `busca <tema>` | Abre apps o busca en el navegador |
 | `sube el volumen`, `captura`, `bloquea`, `calla`, `habla` | Atajos del sistema |
-| `consejo: <pregunta>` | Convoca al Consejo |
+| `consejo: <pregunta>` | Convoca la revisión por varios modelos |
 | `modelos`, `guardián`, `extensiones`, `tutorial`, `modo autónomo` | Abre esa sección o alterna el modo |
 | Cualquier pregunta | Responde el modelo disponible de mayor calidad |
 

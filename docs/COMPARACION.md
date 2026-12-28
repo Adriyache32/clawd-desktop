@@ -1,38 +1,46 @@
-# Antes y después: v3 → v4 → v5
+# Comparación honesta
 
-![Comparación](screenshots/comparacion.png)
+Última revisión: v6.3.0 (2026-12-28). Los datos de otros proyectos cambian;
+revisa siempre su README y sus releases.
 
-| | v3 (original) | v4 | v5 (actual) |
+## Clawd Desktop vs Clawd on Desk
+
+| Capacidad | Clawd Desktop 6.3 | Clawd on Desk | Lectura honesta |
 |---|---|---|---|
-| Qué es | Mascota de escritorio con chat | Copiloto de Claude Code con Centro de mando | Copiloto que se configura sola, con Guardián, Consejo, modelos gratis y extensiones |
-| Para quién | Uso personal | Quien usa Claude Code a diario | Personas y equipos que usan Claude Code, sin tener que configurar nada |
-| Instalación | Clonar y menú con varias preguntas | Clonar y menú, conecta Claude Code si aceptas | `curl ... get.sh \| bash`: una pregunta (o ninguna con `--yes`) y queda todo listo |
-| Primer uso | Sin guía | Sin guía | Bienvenida con estado del equipo y Tutorial de 8 pasos que se prueban en vivo |
-| Claude Code | No se conecta | Hooks y statusline: sesiones, permisos, límites, alertas | Igual que v4, y además el Guardián y la configuración automática |
-| Seguridad | Claves en archivos 600 | Riesgo del comando en cada permiso; instalador web con token | Guardián PreToolUse (apagado / vigilante / estricto) que bloquea lo catastrófico incluso en modo automático; claves en `keys.json` 0600 |
-| Modelos | Ollama local y NVIDIA | Ollama local y NVIDIA | 11 proveedores (Ollama, Gemini, Groq, OpenRouter `:free`, Cerebras, Mistral, Cohere, Z.ai, NVIDIA, Pollinations sin clave, Claude), con recomendación según tu RAM y cambio automático si uno falla |
-| Varias IA | No | No | Consejo: 3 modelos opinan en paralelo y una presidenta sintetiza; también planifica y revisa las tareas del agente |
-| Agente | Órdenes con `!` a OpenCode | `claude -p` en rama propia, tope de gasto, cola al reinicio del límite | Igual que v4, con plan y revisión del Consejo opcionales |
-| Extensiones | No | No | Paquetes de plugins con un clic, servidores MCP y 7 skills en español |
-| Modo super poder | No | No | Aprueba lo seguro, agente en automático con Consejo; reversible |
-| Panel | No | Resumen, Sesiones, Agente, Actividad, Ajustes | Además Consejo, Guardián, Extensiones, Modelos, Bienvenida y Tutorial |
-| CLI | No | `install`, `uninstall`, `status`, `demo` | Además `setup`, `models`, `key`, `consejo`, `ext`, `super` |
-| Código Python | 871 líneas | 4.308 líneas | 7.069 líneas |
-| Tests | 0 | 35 | 70 |
-| CI | No | Compilación, pyflakes, tests, shell | Igual, con los tests de v5 |
+| Qué es | Copiloto de escritorio en Python + GTK3 | Mascota de escritorio en Electron | Enfoques distintos: uno liviano y de línea de comandos, el otro una app multiplataforma completa |
+| Plataformas | Linux (X11 y XWayland) | Windows, macOS y Linux; además Remote SSH y WSL | Ellos cubren mucho más terreno |
+| Agentes | Claude Code completo; OpenCode y Codex en lectura y extensiones | Más de 20 agentes, cada uno con su nivel de soporte | Ellos tienen mucha más integración por agente |
+| Permisos | Burbuja Permitir / Siempre / Denegar para Claude Code; Guardián con niveles y bloqueo de comandos | Burbuja de permisos, atajo global y auto-aprobación para varios agentes | Empatamos en Claude Code; ellos tienen más agentes y automatización |
+| Remoto y móvil | No | Telegram, Feishu/Lark, Slack y PWA de solo lectura | Nos falta; no está en la hoja de ruta actual |
+| Temas e idiomas | Un personaje propio; documentación y skills en español | Temas, importación de mascotas y UI en 7 idiomas | Ellos tienen más personalización |
+| Extensiones | MCP, plugins y skills por agente; respaldos y verificación SHA-256; manifiesto de plugin solo de datos | Ecosistema propio de integraciones y temas | Aquí Clawd Desktop aporta gestión verificable de extensiones, no solo temas |
+| Varios modelos | Revisión con varios proveedores gratuitos y síntesis; modelo local elegido por RAM libre | No es el foco principal | Clawd Desktop integra modelos gratuitos y locales en el flujo de trabajo |
+| Modelo local para programar | `qwen2.5-coder:1.5b` por RAM libre, descarga anunciada y `keep_alive` corto | Depende de integraciones externas | Medido y reproducible en `docs/measurements.md` |
+| Instalación | Un comando (`get.sh`) y `.deb` reproducible | Instaladores para Windows/macOS, `.AppImage` y `.deb` con APT | Ellos tienen paquetes más maduros y actualizaciones dentro de la app |
+| Licencia | Código MIT; personaje de Anthropic fuera del MIT (`NOTICE`) | Código AGPL-3.0; arte con derechos reservados | Son licencias distintas: revisa qué te sirve para tu uso |
+| Tamaño y recursos | Python estándar + GTK3, sin Electron | Electron y Node | Nuestro consumo base es menor, a cambio de menos plataformas |
+| Madurez | 6 releases en este repo | 46 releases y comunidad grande | Ellos van muchísimo más adelante |
 
-## Capturas
+Lo que **no** tenemos y Clawd on Desk sí: aprobación remota desde el móvil,
+Slack/Telegram/Feishu, PWA, más de 20 agentes, temas, 7 idiomas, Windows y
+macOS, actualizaciones dentro de la app y un historial de releases mucho más
+largo.
 
-| v3 | v4 | v5 |
+## Alternativas sin mascota
+
+| Herramienta | Qué resuelve | Qué no hace Clawd Desktop |
 |---|---|---|
-| ![v3](screenshots/v3/pet.png) | ![v4](screenshots/v4/panel-overview.png) | ![v5](screenshots/panel-overview.png) |
-| | ![v4 permiso](screenshots/v4/pet-permission.png) | ![v5 consejo](screenshots/panel-council.png) |
-| | ![v4 agente](screenshots/v4/panel-agent.png) | ![v5 guardián](screenshots/panel-guard.png) |
+| Claude Code solo | Programa, pide permisos en la terminal y avisa al terminar | No tienes que mirar la terminal: la burbuja y el Guardián viven encima del escritorio |
+| OpenCode / Codex | Agentes de código con su propia interfaz | Clawd no reemplaza su TUI; los detecta y les instala extensiones o skills |
+| Aider u otros agentes | Edición de código desde terminal | No hay mascota ni panel de sesiones unificado |
+| Gestores de MCP | Configuran servidores MCP en un cliente | Clawd además respalda, revierte, instala skills y verifica hashes |
 
-Las capturas de v4 y v5 usan datos de demostración (sesiones, claves y respuestas simuladas) para no gastar tokens.
+## Qué nos gustaría mejorar
 
-## Inspiración
+1. Wayland nativo con `gtk-layer-shell` para posicionar la ventana sin XWayland.
+2. Más agentes con estado en vivo y permisos, no solo lectura.
+3. Aprobación remota si hay demanda real y sin exponer puertos a Internet.
+4. Empaquetado `.AppImage` además del `.deb`.
 
-- [OpenJarvis](https://github.com/open-jarvis/OpenJarvis) y [OpenUltron](https://github.com/codeWithNitish01/OpenUltron): asistentes que se instalan solos y combinan varios modelos.
-- Quejas frecuentes de usuarios de Claude Code en [r/ClaudeAI](https://www.reddit.com/r/ClaudeAI/comments/1rrp18n/what_are_your_biggest_frustrations_with_claude/): permisos que nadie ve, límites por sorpresa y miedo al modo automático.
-- Proveedores gratuitos: [límites de OpenRouter](https://openrouter.ai/docs/api_reference/limits), [modelos gratis de OpenRouter](https://openrouter.ai/collections/free-models) y [comparación de APIs gratuitas](https://openrouter.ai/blog/tutorials/free-llm-apis-compared/).
+Si algo de esta tabla está desactualizado, abre un issue con la fuente y la
+fecha: se corrige.
