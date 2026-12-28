@@ -13,7 +13,8 @@ Uso:
   clawd-bridge models           # modelos recomendados (locales y gratis en la nube)
   clawd-bridge key <proveedor> <clave>      # guarda una clave gratis (0600)
   clawd-bridge council "<pregunta>"         # varias IA opinan y una sintetiza
-  clawd-bridge ext              # plugins, servidores MCP y skills instalados
+  clawd-bridge ext list [agente]  # plugins, MCP y skills por agente
+  clawd-bridge ext add|rm mcp|skill <nombre> [agente]
   clawd-bridge ext pack <esencial|equipo|seguridad|web|super>
   clawd-bridge super on|off     # modo autónomo
   clawd-bridge connect [agente] [--dry-run]   # conecta Claude Code, OpenCode o Codex
@@ -385,7 +386,7 @@ def demo() -> int:
 # --------------------------------------------------------------------------- v5: un clic
 
 def cli_more(sub: str, args: list[str]) -> int:
-    from clawd import council as C, extensions as X, onboarding as O, providers as P
+    from clawd import council as C, onboarding as O, providers as P
     cfg = load_config()
     if sub == "setup":
         if "--auto" not in args:
@@ -441,12 +442,46 @@ def cli_more(sub: str, args: list[str]) -> int:
         save_config(cfg)
         return 0
     if sub == "ext":
-        if args[:1] == ["pack"] and len(args) > 1:
-            for name, ok, msg in X.install_pack(args[1], progress=lambda n: print("  … instalando", n)):
-                print(f"  {'✓' if ok else '✗'} {name} {'' if ok else msg}")
-            return 0
+        return cmd_ext(args)
+    return 2
+
+
+def cmd_ext(args: list[str]) -> int:
+    from clawd import agent_ext as AE, extensions as X
+    if not args:
         print(json.dumps(X.summary(), indent=2, ensure_ascii=False))
         return 0
+    if args[0] == "pack" and len(args) > 1:
+        if args[1] not in X.PACKS:
+            print("Paquete desconocido. Usa:", ", ".join(X.PACKS))
+            return 2
+        for name, ok, msg in X.install_pack(args[1], progress=lambda n: print("  … instalando", n)):
+            print(f"  {'✓' if ok else '✗'} {name} {'' if ok else msg}")
+        return 0
+    if args[0] == "list":
+        keys = [args[1]] if len(args) > 1 else ["claude", "opencode", "codex"]
+        for key in keys:
+            try:
+                print(AE.format_listing(key))
+            except KeyError as exc:
+                print(exc)
+                return 2
+        return 0
+    if args[0] in ("add", "rm") and len(args) >= 3 and args[1] in ("mcp", "skill"):
+        action, kind, name = args[0], args[1], args[2]
+        key = args[3] if len(args) > 3 else AE.default_agent()
+        try:
+            if kind == "mcp":
+                fn = AE.add_mcp_for if action == "add" else AE.remove_mcp_for
+            else:
+                fn = AE.install_skill_for if action == "add" else AE.remove_skill_for
+            ok, msg = fn(key, name)
+        except KeyError as exc:
+            print(exc)
+            return 2
+        print(("✓ " if ok else "✗ ") + msg)
+        return 0 if ok else 1
+    print("Uso: clawd ext [list [agente] | add|rm mcp|skill <nombre> [agente] | pack <paquete>]")
     return 2
 
 

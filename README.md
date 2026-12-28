@@ -169,6 +169,18 @@ Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de prove
 
 Además, servidores MCP con un clic y 7 skills en español: revisión de código, tests primero, commit y PR, auditoría de seguridad, explicar código, depurar un bug y traspaso de sesión.
 
+### Extensiones en el agente conectado
+
+```bash
+clawd ext list                       # plugins, MCP y skills de los tres agentes
+clawd ext list opencode              # solo OpenCode
+clawd ext add mcp memory opencode    # escribe en su configuración, con respaldo .bak-*
+clawd ext rm mcp memory opencode     # revierte
+clawd ext add skill depurar-bug codex  # copia la skill y registra origen + hash
+```
+
+Cada cambio de configuración deja un respaldo y las skills instaladas por Clawd llevan un marcador `.clawd` con su origen y SHA-256; si el hash no coincide, `ext list` lo avisa. Un plugin puede declarar poses, comandos y panel en `clawd-plugin.json`: Clawd lee ese manifiesto como datos y no ejecuta código de terceros dentro de la mascota.
+
 ## Privacidad y seguridad
 
 - **Sin telemetría.** Nada sale de tu PC: los hooks hablan con Clawd por un socket Unix con permisos 0600 en `$XDG_RUNTIME_DIR`.
