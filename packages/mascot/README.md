@@ -24,6 +24,7 @@ python3 claude-mascot.py
 ```
 
 Variables: `MASCOT_OLLAMA_MODEL`, `MASCOT_API=ollama|nvidia|auto`, `MASCOT_OLLAMA`,
-`MASCOT_NVIDIA_KEY` (o `~/.config/clawd/nvidia.key`), `MASCOT_TTS=auto|eleven|piper|pocket|espeak|off`, `MASCOT_ELEVEN_KEY`, `MASCOT_ELEVEN_VOICE`, `MASCOT_PIPER_VOICE`.
+`MASCOT_NVIDIA_KEY` (o `~/.config/clawd/nvidia.key`), `MASCOT_TTS=auto|eleven|piper|pocket|espeak|off`, `MASCOT_ELEVEN_KEY`, `MASCOT_ELEVEN_VOICE`, `MASCOT_PIPER_VOICE`, `MASCOT_USER_NAME`, `MASCOT_BROWSER`, `MASCOT_TERMINAL`, `MASCOT_FILES`, `MASCOT_OPENCODE`, `MASCOT_AGENT_MODEL`.
+La tabla completa está en el [README principal](../../README.md#configuración).
 
 La instalación y el servicio systemd los maneja el paquete **`suite`**.
