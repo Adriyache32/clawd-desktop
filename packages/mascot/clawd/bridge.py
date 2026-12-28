@@ -1,0 +1,382 @@
+#!/usr/bin/env python3
+"""clawd-bridge: une Claude Code con Clawd.
+
+Uso:
+  clawd-bridge hook             # lo llama Claude Code en cada hook (JSON por stdin)
+  clawd-bridge statusline       # statusline de Claude Code (JSON por stdin)
+  clawd-bridge install [--approvals] [--no-statusline]
+  clawd-bridge uninstall
+  clawd-bridge status
+  clawd-bridge demo             # envía eventos de ejemplo a la mascota
+
+Reglas de oro: es rápido, solo usa la biblioteca estándar y NUNCA rompe Claude
+Code. Si la mascota no está abierta, los eventos se descartan en silencio y la
+terminal funciona como siempre.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+import uuid
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+if str(HERE.parent) not in sys.path:
+    sys.path.insert(0, str(HERE.parent))
+
+from clawd import ipc  # noqa: E402
+
+CONFIG = Path(os.environ.get("CLAWD_CONFIG", Path.home() / ".config" / "clawd" / "config.json"))
+MARKER = re.compile(r"clawd[/\\]bridge\.py|clawd-bridge")
+
+# Eventos que escucha Clawd. Ninguno bloquea a Claude ("async": true) salvo
+# PermissionRequest, que solo se instala si activas las aprobaciones.
+EVENTS = [
+    "SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+    "Notification", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
+    "PreCompact", "PostCompact", "SessionEnd",
+]
+# Eventos que solo existen en versiones recientes: (evento, versión mínima).
+# En versiones anteriores Claude los ignora, pero /doctor los marca como inválidos.
+NEWER_EVENTS = [("Interrupt", (2, 1, 335))]
+
+
+def claude_version() -> tuple | None:
+    exe = os.environ.get("CLAWD_CLAUDE") or shutil.which("claude")
+    if not exe:
+        return None
+    try:
+        out = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"(\d+)\.(\d+)\.(\d+)", out)
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def events_for(version: tuple | None) -> list:
+    return EVENTS + [ev for ev, need in NEWER_EVENTS if version and version >= need]
+
+
+# --------------------------------------------------------------------------- config
+
+def load_config() -> dict:
+    try:
+        return json.loads(CONFIG.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_config(cfg: dict) -> None:
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    tmp = CONFIG.with_suffix(".tmp")
+    tmp.write_text(json.dumps(cfg, indent=2, ensure_ascii=False))
+    os.chmod(tmp, 0o600)
+    tmp.replace(CONFIG)
+
+
+def claude_settings_path() -> Path:
+    base = os.environ.get("CLAUDE_CONFIG_DIR") or str(Path.home() / ".claude")
+    return Path(base) / "settings.json"
+
+
+def bridge_command(sub: str) -> str:
+    return f"{shlex.quote(sys.executable or 'python3')} {shlex.quote(str(Path(__file__).resolve()))} {sub}"
+
+
+# --------------------------------------------------------------------------- hook
+
+def _read_stdin() -> dict:
+    try:
+        raw = sys.stdin.read()
+        data = json.loads(raw) if raw.strip() else {}
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def cmd_hook() -> int:
+    data = _read_stdin()
+    event = data.get("hook_event_name", "")
+    if event == "PermissionRequest":
+        cfg = load_config()
+        if not cfg.get("approvals"):
+            return 0
+        wait = float(cfg.get("approval_wait", 40))
+        reply = ipc.send({"kind": "permission", "id": uuid.uuid4().hex[:12], "wait": wait, "data": data},
+                         want_reply=True, timeout=wait + 3)
+        out = permission_output(reply, data)
+        if out:
+            sys.stdout.write(json.dumps(out))
+        return 0
+    # Recortamos campos enormes para que el socket vaya liviano.
+    for key in ("tool_response",):
+        data.pop(key, None)
+    if isinstance(data.get("last_assistant_message"), str):
+        data["last_assistant_message"] = data["last_assistant_message"][:2000]
+    ipc.send({"kind": "hook", "data": data})
+    return 0
+
+
+def permission_output(reply: dict | None, data: dict) -> dict | None:
+    """Traduce la respuesta de la burbuja al formato oficial de PermissionRequest.
+
+    Sin respuesta (Clawd cerrada o el usuario no tocó nada) devolvemos None:
+    Claude Code muestra el diálogo normal en la terminal.
+    """
+    if not reply or reply.get("decision") not in ("allow", "deny"):
+        return None
+    decision: dict = {"behavior": reply["decision"]}
+    if reply["decision"] == "allow" and reply.get("always"):
+        sugg = data.get("permission_suggestions") or []
+        if sugg:
+            decision["updatedPermissions"] = [sugg[0]]
+    if reply["decision"] == "deny":
+        decision["message"] = reply.get("message") or "El usuario lo denegó desde Clawd."
+    return {"hookSpecificOutput": {"hookEventName": "PermissionRequest", "decision": decision}}
+
+
+# --------------------------------------------------------------------------- statusline
+
+ORANGE, DIM, RESET, RED, YELLOW, GREEN = "\033[38;2;217;119;87m", "\033[2m", "\033[0m", "\033[31m", "\033[33m", "\033[32m"
+
+
+def _bar(pct: float, width: int = 8) -> str:
+    filled = max(0, min(width, round(pct / 100 * width)))
+    return "█" * filled + "░" * (width - filled)
+
+
+def _tint(pct: float) -> str:
+    return RED if pct >= 90 else YELLOW if pct >= 70 else GREEN
+
+
+def render_statusline(data: dict, color: bool = True) -> str:
+    c = (lambda code: code) if color else (lambda code: "")
+    parts = [f"{c(ORANGE)}✻ Clawd{c(RESET)}"]
+    model = (data.get("model") or {}).get("display_name")
+    if model:
+        parts.append(model)
+    cw = data.get("context_window") or {}
+    if cw.get("used_percentage") is not None:
+        p = float(cw["used_percentage"])
+        parts.append(f"ctx {c(_tint(p))}{_bar(p)}{c(RESET)} {p:.0f}%")
+    rl = data.get("rate_limits") or {}
+    five = rl.get("five_hour") or {}
+    if five.get("used_percentage") is not None:
+        p = float(five["used_percentage"])
+        reset = five.get("resets_at")
+        when = time.strftime("%H:%M", time.localtime(float(reset))) if reset else ""
+        parts.append(f"5h {c(_tint(p))}{p:.0f}%{c(RESET)}" + (f" {c(DIM)}↻{when}{c(RESET)}" if when else ""))
+    week = rl.get("seven_day") or {}
+    if week.get("used_percentage") is not None:
+        p = float(week["used_percentage"])
+        parts.append(f"sem {c(_tint(p))}{p:.0f}%{c(RESET)}")
+    cost = data.get("cost") or {}
+    if cost.get("total_cost_usd") is not None:
+        parts.append(f"US${float(cost['total_cost_usd']):.2f}")
+    add, rem = cost.get("total_lines_added"), cost.get("total_lines_removed")
+    if add is not None or rem is not None:
+        parts.append(f"{c(GREEN)}+{add or 0}{c(RESET)} {c(RED)}−{rem or 0}{c(RESET)}")
+    return f" {c(DIM)}·{c(RESET)} ".join(parts)
+
+
+def cmd_statusline() -> int:
+    raw = sys.stdin.read()
+    try:
+        data = json.loads(raw) if raw.strip() else {}
+    except ValueError:
+        data = {}
+    if isinstance(data, dict) and data:
+        ipc.send({"kind": "status", "data": data})
+    previous = load_config().get("previous_statusline")
+    if previous:
+        # Respetamos la statusline que ya tenías: Clawd solo escucha.
+        try:
+            res = subprocess.run(previous, shell=True, input=raw, capture_output=True, text=True, timeout=5)
+            sys.stdout.write(res.stdout)
+            return 0
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    sys.stdout.write(render_statusline(data if isinstance(data, dict) else {}) + "\n")
+    return 0
+
+
+# --------------------------------------------------------------------------- install
+
+def _is_ours(hook: dict) -> bool:
+    return bool(MARKER.search(str(hook.get("command", ""))))
+
+
+def install(approvals: bool = False, statusline: bool = True, settings: Path | None = None) -> dict:
+    settings = settings or claude_settings_path()
+    settings.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        current = json.loads(settings.read_text()) if settings.exists() else {}
+    except ValueError as exc:
+        raise SystemExit(f"{settings} no es JSON válido ({exc}); no lo toco.")
+    if settings.exists():
+        backup = settings.with_name(f"settings.json.clawd-backup-{time.strftime('%Y%m%d-%H%M%S')}")
+        shutil.copy2(settings, backup)
+    cfg = load_config()
+    current = _strip(current)
+    hooks = current.setdefault("hooks", {})
+    cmd = bridge_command("hook")
+    for ev in events_for(claude_version()):
+        hooks.setdefault(ev, []).append({"hooks": [{"type": "command", "command": cmd, "async": True, "timeout": 10}]})
+    if approvals:
+        wait = int(cfg.get("approval_wait", 40))
+        hooks.setdefault("PermissionRequest", []).append(
+            {"matcher": "*", "hooks": [{"type": "command", "command": cmd, "timeout": wait + 10}]})
+    if statusline:
+        sl = current.get("statusLine")
+        if sl and not _is_ours(sl) and sl.get("command"):
+            cfg["previous_statusline"] = sl["command"]
+        current["statusLine"] = {"type": "command", "command": bridge_command("statusline"), "padding": 0,
+                                 "refreshInterval": 30}
+    cfg["approvals"] = approvals
+    cfg["installed_at"] = time.time()
+    save_config(cfg)
+    _write_json(settings, current)
+    return current
+
+
+def _strip(current: dict) -> dict:
+    """Quita solo lo que instaló Clawd; deja intacto todo lo demás."""
+    hooks = current.get("hooks") or {}
+    for ev in list(hooks):
+        groups = []
+        for group in hooks[ev] or []:
+            kept = [h for h in group.get("hooks", []) if not _is_ours(h)]
+            if kept:
+                groups.append({**group, "hooks": kept})
+        if groups:
+            hooks[ev] = groups
+        else:
+            hooks.pop(ev)
+    if "hooks" in current and not hooks:
+        current.pop("hooks")
+    sl = current.get("statusLine")
+    if sl and _is_ours(sl):
+        prev = load_config().get("previous_statusline")
+        if prev:
+            current["statusLine"] = {"type": "command", "command": prev}
+        else:
+            current.pop("statusLine")
+    return current
+
+
+def uninstall(settings: Path | None = None) -> dict:
+    settings = settings or claude_settings_path()
+    if not settings.exists():
+        return {}
+    current = _strip(json.loads(settings.read_text()))
+    _write_json(settings, current)
+    cfg = load_config()
+    cfg.pop("previous_statusline", None)
+    cfg["approvals"] = False
+    save_config(cfg)
+    return current
+
+
+def _write_json(path: Path, data: dict) -> None:
+    tmp = path.with_suffix(".clawd-tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(path)
+
+
+def status() -> dict:
+    settings = claude_settings_path()
+    try:
+        current = json.loads(settings.read_text())
+    except (OSError, ValueError):
+        current = {}
+    hooks = current.get("hooks") or {}
+    events = sorted(ev for ev, groups in hooks.items()
+                    if any(_is_ours(h) for g in groups or [] for h in g.get("hooks", [])))
+    return {
+        "settings": str(settings),
+        "hooks": events,
+        "statusline": _is_ours(current.get("statusLine") or {}),
+        "approvals": "PermissionRequest" in events,
+        "mascot_running": bool(ipc.send({"kind": "ping"}, want_reply=True)),
+        "claude": shutil.which("claude") or "",
+    }
+
+
+# --------------------------------------------------------------------------- demo
+
+def demo() -> int:
+    """Simula una sesión para ver a Clawd en acción sin gastar tokens."""
+    sid = "demo-" + uuid.uuid4().hex[:6]
+    cwd = str(Path.home() / "proyectos" / "tienda-web")
+    now = time.time()
+    steps = [
+        ("status", {"session_id": sid, "model": {"display_name": "Opus"}, "workspace": {"project_dir": cwd},
+                    "context_window": {"used_percentage": 34, "context_window_size": 200000},
+                    "cost": {"total_cost_usd": 0.42, "total_lines_added": 120, "total_lines_removed": 18},
+                    "rate_limits": {"five_hour": {"used_percentage": 61, "resets_at": now + 5400},
+                                    "seven_day": {"used_percentage": 23, "resets_at": now + 4 * 86400}}}),
+        ("hook", {"hook_event_name": "SessionStart", "session_id": sid, "cwd": cwd, "source": "startup"}),
+        ("hook", {"hook_event_name": "UserPromptSubmit", "session_id": sid, "cwd": cwd,
+                  "prompt": "Arregla el test de checkout que falla"}),
+        ("hook", {"hook_event_name": "PreToolUse", "session_id": sid, "cwd": cwd, "tool_name": "Bash",
+                  "tool_input": {"command": "npm test -- checkout"}}),
+        ("hook", {"hook_event_name": "PostToolUseFailure", "session_id": sid, "cwd": cwd, "tool_name": "Bash",
+                  "tool_input": {"command": "npm test -- checkout"}, "error": "Exit code 1"}),
+        ("hook", {"hook_event_name": "PreToolUse", "session_id": sid, "cwd": cwd, "tool_name": "Edit",
+                  "tool_input": {"file_path": cwd + "/src/checkout.ts"}}),
+        ("hook", {"hook_event_name": "PostToolUse", "session_id": sid, "cwd": cwd, "tool_name": "Edit",
+                  "tool_input": {"file_path": cwd + "/src/checkout.ts"}}),
+        ("hook", {"hook_event_name": "Stop", "session_id": sid, "cwd": cwd,
+                  "last_assistant_message": "Listo: el test fallaba porque el total no redondeaba a 2 decimales. "
+                                            "Corregí calcTotal() y agregué un caso de prueba."}),
+    ]
+    for kind, data in steps:
+        if not ipc.send({"kind": kind, "data": data}):
+            print("Clawd no está abierta. Ábrela con: systemctl --user start claude-mascot")
+            return 1
+        time.sleep(1.6)
+    print("Demo enviada a Clawd.")
+    return 0
+
+
+# --------------------------------------------------------------------------- main
+
+def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    sub = argv[0] if argv else "status"
+    try:
+        if sub == "hook":
+            return cmd_hook()
+        if sub == "statusline":
+            return cmd_statusline()
+    except Exception:  # noqa: BLE001 - nunca rompemos Claude Code
+        return 0
+    if sub == "install":
+        install(approvals="--approvals" in argv, statusline="--no-statusline" not in argv)
+        st = status()
+        print(f"Clawd conectada a Claude Code ({st['settings']}).")
+        print(f"  hooks: {len(st['hooks'])} eventos · statusline: {'sí' if st['statusline'] else 'no'} · "
+              f"aprobar desde Clawd: {'sí' if st['approvals'] else 'no'}")
+        print("  Si ya tenías settings.json, quedó un respaldo al lado. Reinicia tus sesiones de Claude Code.")
+        return 0
+    if sub == "uninstall":
+        uninstall()
+        print("Clawd desconectada de Claude Code. Tu configuración original quedó intacta.")
+        return 0
+    if sub == "status":
+        print(json.dumps(status(), indent=2, ensure_ascii=False))
+        return 0
+    if sub == "demo":
+        return demo()
+    print(__doc__)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

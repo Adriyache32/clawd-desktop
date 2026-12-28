@@ -15,9 +15,11 @@ from pathlib import Path
 
 HOME = Path.home()
 SRC = Path(__file__).resolve().parent
-MASCOT_SRC = SRC.parent / "mascot" / "claude-mascot.py"
+MASCOT_DIR = SRC.parent / "mascot"
 ROOT = SRC.parent.parent
-APP = HOME / ".local" / "bin" / "claude-mascot.py"
+APP_DIR = HOME / ".local" / "share" / "clawd" / "app"
+APP = APP_DIR / "claude-mascot.py"
+LEGACY_APP = HOME / ".local" / "bin" / "claude-mascot.py"
 UNIT = HOME / ".config" / "systemd" / "user" / "claude-mascot.service"
 AUTOSTART = HOME / ".config" / "autostart" / "claude-mascot.desktop"
 PORT = int(os.environ.get("CLAWD_WEBUI_PORT", "8765"))
@@ -135,8 +137,14 @@ def install_files(model: str, api: str = "ollama") -> str:
     APP.parent.mkdir(parents=True, exist_ok=True)
     UNIT.parent.mkdir(parents=True, exist_ok=True)
     AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(MASCOT_SRC, APP)
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(APP_DIR / "clawd", ignore_errors=True)
+    shutil.copytree(MASCOT_DIR / "clawd", APP_DIR / "clawd", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy2(MASCOT_DIR / "claude-mascot.py", APP)
+    if (MASCOT_DIR / "clawd-official.png").exists():
+        shutil.copy2(MASCOT_DIR / "clawd-official.png", APP_DIR / "clawd-official.png")
     APP.chmod(0o755)
+    LEGACY_APP.unlink(missing_ok=True)
     UNIT.write_text(f"""[Unit]
 Description=Clawd - mascota de escritorio de Claude Code
 After=graphical-session.target
@@ -178,10 +186,22 @@ def stop_app() -> str:
     return "Clawd detenida."
 
 
+def connect_claude(approvals: bool) -> str:
+    if not APP.exists():
+        return "Primero instala Clawd."
+    if not has("claude"):
+        return "No encontré Claude Code (comando claude)."
+    rc, out = run(["/usr/bin/python3", str(APP), "install", *(["--approvals"] if approvals else [])], timeout=30)
+    return out.strip()[:400] if rc == 0 else f"Falló: {out.strip()[:300]}"
+
+
 def uninstall() -> str:
+    if APP.exists():
+        run(["/usr/bin/python3", str(APP), "uninstall"], timeout=30)
     run(["systemctl", "--user", "disable", "--now", "claude-mascot.service"])
-    for f in (UNIT, AUTOSTART, APP):
+    for f in (UNIT, AUTOSTART, LEGACY_APP):
         f.unlink(missing_ok=True)
+    shutil.rmtree(APP_DIR, ignore_errors=True)
     run(["systemctl", "--user", "daemon-reload"])
     return "Desinstalado."
 
@@ -193,6 +213,8 @@ def act(action: str, body: dict) -> str:
         return install_ollama()
     if action == "pull":
         return pull(valid_model(body.get("model", recommend())))
+    if action == "connect":
+        return connect_claude(bool(body.get("approvals")))
     if action == "install":
         api = body.get("api", "ollama")
         if api not in APIS:

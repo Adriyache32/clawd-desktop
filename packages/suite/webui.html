@@ -70,6 +70,7 @@
   <div class="row">
     <button class="primary" id="btnInstall">Instalar Clawd</button>
     <button id="btnPull">Descargar modelo</button>
+    <button onclick="go('connect',{approvals:confirm('¿Aprobar permisos de Claude desde la burbuja de Clawd?')})">Conectar con Claude Code</button>
     <button onclick="go('start')">Arrancar</button>
     <button onclick="go('stop')">Detener</button>
     <button class="danger" onclick="if(confirm('¿Desinstalar Clawd?'))go('uninstall')">Desinstalar</button>

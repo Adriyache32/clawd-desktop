@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
-"""Clawd v3: mascota viva que reacciona al PC, habla por Ollama y actúa como Jarvis."""
+"""Clawd v4: la mascota de escritorio que acompaña a Claude Code.
+
+Vigila tus sesiones de Claude Code (hooks + statusline), te avisa cuando te
+necesita, cuida tus límites de uso, detecta cuando Claude se atasca y ejecuta
+tareas como agente independiente. También conversa por Ollama y abre apps.
+"""
 from __future__ import annotations
 
 import importlib.util
+import sys
 import json
 import math
 import os
@@ -27,6 +33,12 @@ import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 from gi.repository import Gdk, GLib, Gtk  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from clawd import __version__, bridge, notify  # noqa: E402
+from clawd.agent import Task, TaskQueue  # noqa: E402
+from clawd.core import Hub, fmt_when, short  # noqa: E402
+from clawd.ipc import Server  # noqa: E402
 
 HOME = Path.home()
 DB = HOME / ".local" / "share" / "opencode" / "opencode.db"
@@ -84,7 +96,13 @@ USER_NAME = _user_name()
 PHRASES = ["¡Hola! Soy Clawd.", "¿En qué te ayudo?", "¿Programamos algo?", "Aquí estoy, mirando cómo trabajas."]
 PET_PHRASES = ["¡Jeje!", "¡Eso hace cosquillas!", "¡Me moviste!", "¡Hola de nuevo!", "¡Qué lindo!"]
 SLEEP_PHRASES = ["Zzz…", "Soñando con píxeles…", "Cinco minutos más…"]
-HELP = "Preguntas libres van al modelo. Comandos: abre youtube/spotify/terminal/archivos/navegador, busca <tema>, sube/baja volumen, captura, bloquea, calla/habla. Con '! orden' actúa el agente de OpenCode, que sí puede tocar tu PC."
+HELP = ("Clic en mí abre el Centro de mando. Escribe uso, sesiones o panel para ver Claude Code. "
+        "Con '! tarea' se la encargo a Claude Code como agente. También: abre youtube/spotify/terminal, "
+        "busca <tema>, sube/baja volumen, captura, bloquea. Lo demás va al modelo local.")
+CFG_DEFAULTS = {"follow_claude": True, "desktop_notifications": True, "sounds": True, "speak_alerts": False,
+                "approvals": False, "approval_wait": 40, "default_mode": "edit", "default_budget": 2.0}
+ICON = str(Path(__file__).resolve().parent / "clawd-official.png")
+USAGE_FILE = str(HOME / ".local" / "share" / "clawd" / "usage.json")
 
 
 def hexc(v: str):
@@ -459,22 +477,43 @@ def wrap(text: str, width: int) -> list[str]:
     return lines[:6] or [""]
 
 
+RISK_RGB = {"alto": (0.886, 0.427, 0.373), "medio": (0.890, 0.714, 0.357), "bajo": (0.490, 0.722, 0.518)}
+
+
 class Clawd(Gtk.Window):
     def __init__(self) -> None:
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_decorated(False); self.set_keep_above(True); self.set_skip_taskbar_hint(True)
-        self.set_resizable(False); self.set_app_paintable(True)
+        self.set_resizable(False); self.set_app_paintable(True); self.set_title("Clawd")
         visual = self.get_screen().get_rgba_visual()
         if visual:
             self.set_visual(visual)
         self.set_default_size(W, H); self.move(950, 300)
+        self.icon_path = ICON
 
         self.frame = 0; self.blink = False; self.bounce = 0
         self.mode = "idle"; self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
-        self.last_sync = None; self.drag = None
-        self.quiet_until = 0.0; self.happy_until = 0.0; self.pet_cooldown = 0.0
+        self.last_sync = None; self.drag = None; self.press = None
+        self.quiet_until = 0.0; self.happy_until = 0.0; self.pet_cooldown = 0.0; self.muted_until = 0.0
         self.idle = 0; self.audio = False; self.opencode = False; self.players = ""
         self.history: list = []
+        self.headline_shown = False
+        self.buttons: list[tuple[float, float, float, float, str]] = []
+        self.panel = None
+
+        # --- Claude Code: estado, socket local y agente
+        self.cfg = {**CFG_DEFAULTS, **bridge.load_config()}
+        self.hub = Hub({k: v for k, v in self.cfg.items() if k in ("usage_warn", "context_warn", "loop_failures")})
+        self.hub.load_usage(USAGE_FILE)
+        self.waiters: dict[str, list] = {}
+        try:
+            self.server = Server(self._dispatch).start()
+        except (RuntimeError, OSError) as exc:
+            print("Clawd: no pude abrir el socket:", exc)
+            self.server = None
+        self.queue = TaskQueue(on_change=lambda t: GLib.idle_add(self._on_task, t),
+                               can_run_reset=self._limit_reset).start()
+        self._announced: set[str] = set()
 
         self.area = Gtk.DrawingArea(); self.area.set_size_request(W, H - 40)
         self.area.connect("draw", self._on_draw)
@@ -485,7 +524,7 @@ class Clawd(Gtk.Window):
         self.area.connect("motion-notify-event", self._on_motion)
         self.area.connect("enter-notify-event", self._on_enter)
 
-        self.entry = Gtk.Entry(); self.entry.set_placeholder_text("háblame o pídeme algo…")
+        self.entry = Gtk.Entry(); self.entry.set_placeholder_text("háblame, '! tarea' para Claude, o clic en mí…")
         self.entry.connect("activate", self._on_send)
         provider = Gtk.CssProvider()
         provider.load_from_data(b"*,window,box,entry,entry:focus{background-color:transparent;background-image:none;border:none;box-shadow:none;outline:none;color:#d97757;caret-color:#d97757;}")
@@ -496,7 +535,190 @@ class Clawd(Gtk.Window):
 
         GLib.timeout_add(FPS_MS, self._tick)
         GLib.timeout_add(SYNC_MS, self._sync)
+        GLib.timeout_add(1000, self._follow)
+        GLib.timeout_add(60000, self._persist)
         threading.Thread(target=self._watch, daemon=True).start()
+
+    # ---------- puente con Claude Code ----------
+    def _dispatch(self, msg: dict):
+        """Corre en hilos del socket: todo cambio de estado se pasa al hilo de GTK."""
+        kind = msg.get("kind")
+        if kind == "ping":
+            return {"ok": True, "version": __version__}
+        if kind in ("hook", "status"):
+            GLib.idle_add(self._apply, msg)
+            return None
+        if kind == "permission":
+            data = msg.get("data") or {}
+            GLib.idle_add(self._apply, {"kind": "hook", "data": data})
+            if not self.cfg.get("approvals"):
+                return {"decision": None}
+            rid = str(msg.get("id") or random.getrandbits(48))
+            wait = float(msg.get("wait") or self.cfg.get("approval_wait", 40))
+            evt, holder = threading.Event(), [None]
+            self.waiters[rid] = [evt, holder]
+            GLib.idle_add(self._add_pending, rid, data, wait)
+            evt.wait(wait)
+            self.waiters.pop(rid, None)
+            GLib.idle_add(self._drop_pending, rid)
+            return holder[0] or {"decision": None}
+        if kind == "snapshot":
+            return self.hub.snapshot()
+        if kind == "open_panel":
+            GLib.idle_add(lambda: (self.open_panel(msg.get("page")), False)[1])
+            return {"ok": True}
+        return {"ok": False, "error": "mensaje desconocido"}
+
+    def _apply(self, msg: dict) -> bool:
+        alerts = self.hub.apply(msg)
+        for a in alerts:
+            self._alert(a)
+        return False
+
+    def _add_pending(self, rid: str, data: dict, wait: float) -> bool:
+        item = self.hub.add_pending(rid, data)
+        item["deadline"] = time.time() + wait
+        self.bounce = 14; self.quiet_until = 0
+        if self.panel and self.panel.get_visible():
+            self.panel.refresh()
+        return False
+
+    def _drop_pending(self, rid: str) -> bool:
+        self.hub.pending.pop(rid, None)
+        return False
+
+    def decide(self, rid: str, decision: str | None, always: bool = False) -> None:
+        """Respuesta a un permiso desde la burbuja o el panel. None = 'responder en la terminal'."""
+        item = self.hub.pending.pop(rid, None)
+        waiter = self.waiters.get(rid)
+        if waiter:
+            waiter[1][0] = {"decision": decision, "always": always}
+            waiter[0].set()
+        if item and decision:
+            sess = self.hub.sessions.get(item.get("session_id") or "")
+            if sess:
+                sess.state = "tool" if decision == "allow" else "thinking"
+                sess.waiting_reason = ""
+            verb = {"allow": "Permitido", "deny": "Denegado"}[decision]
+            self._say(f"{verb}: {item['tool']} {item['detail']}".strip(), voice=False)
+        if self.panel:
+            self.panel.refresh()
+
+    def _alert(self, a) -> None:
+        now = time.monotonic()
+        if a.kind == "done":
+            self.happy_until = now + 3
+        if now < self.muted_until:
+            return
+        if a.desktop and self.cfg.get("desktop_notifications", True) and (self.idle > 15000 or a.level == "crit"):
+            notify.desktop(a.title, a.body, a.level, ICON)
+        if a.sound and self.cfg.get("sounds", True):
+            notify.sound(a.level)
+        if a.kind == "permission" and self.hub.pending:
+            return  # la burbuja ya muestra los botones
+        text = a.title + (f" — {short(a.body, 110)}" if a.body and a.kind != "done" else "")
+        if a.kind == "done" and a.body:
+            text = f"✓ {a.title}: {short(a.body, 110)}"
+        self._say(text, voice=bool(self.cfg.get("speak_alerts")) and a.level in ("crit", "warn", "ok"))
+        self.quiet_until = now + 8
+
+    def _say(self, text: str, voice: bool = False) -> None:
+        self.headline_shown = False
+        self._type(text, voice)
+
+    def _follow(self) -> bool:
+        """Cada segundo: comenta lo que hace Claude si nadie más usa la burbuja."""
+        if self.mode != "idle" or time.monotonic() < self.quiet_until or self.hub.pending:
+            return True
+        if not self.cfg.get("follow_claude", True):
+            return True
+        line = self.hub.headline()
+        running = next((t for t in self.queue.tasks if t.status == "running"), None)
+        if not line and running and running.log:
+            line = f"Agente · {short(running.log[-1]['text'], 70)}"
+        if line and line != self.full_text:
+            self.full_text = line; self.shown = len(line); self.headline_shown = True
+        elif not line and self.headline_shown:
+            self.headline_shown = False
+        if self.frame % 600 == 0:
+            self.hub.prune()
+        return True
+
+    def _persist(self) -> bool:
+        try:
+            self.hub.save_usage(USAGE_FILE)
+        except OSError:
+            pass
+        return True
+
+    def _limit_reset(self) -> bool:
+        u = self.hub.usage
+        if u.five_pct is None:
+            return True
+        if u.five_reset and time.time() >= u.five_reset:
+            return True
+        return u.five_pct < self.cfg.get("usage_warn", 80)
+
+    def _on_task(self, task) -> bool:
+        if task.status in ("done", "failed") and task.id not in self._announced:
+            self._announced.add(task.id)
+            name = os.path.basename(task.cwd)
+            if task.status == "done":
+                self.happy_until = time.monotonic() + 3
+                title = f"Tarea lista en {name}"
+                body = short(task.result, 140)
+            else:
+                self.hub.last_error_at = time.time()
+                title = f"La tarea en {name} falló"
+                body = short(task.error, 140)
+            if self.cfg.get("desktop_notifications", True):
+                notify.desktop(title, body, "ok" if task.status == "done" else "crit", ICON)
+            if self.cfg.get("sounds", True):
+                notify.sound("ok" if task.status == "done" else "crit")
+            self._say(f"{'✓' if task.status == 'done' else '✗'} {title}: {body}",
+                      voice=bool(self.cfg.get("speak_alerts")))
+            self.quiet_until = time.monotonic() + 10
+        if self.panel and self.panel.get_visible():
+            self.panel.refresh()
+        return False
+
+    # ---------- API para el panel ----------
+    def save_cfg(self) -> None:
+        cfg = bridge.load_config()
+        cfg.update(self.cfg)
+        bridge.save_config(cfg)
+
+    def bridge_status(self) -> dict:
+        st = bridge.status() if self.frame % 5 == 0 or not hasattr(self, "_bst") else self._bst
+        self._bst = st
+        return st
+
+    def connect_claude(self, approvals: bool) -> str:
+        self.save_cfg()
+        bridge.install(approvals=approvals)
+        self.cfg = {**CFG_DEFAULTS, **bridge.load_config()}
+        self._bst = bridge.status()
+        return ("Conectada. Las sesiones nuevas de Claude Code ya hablan con Clawd "
+                "(reinicia las que estaban abiertas).")
+
+    def disconnect_claude(self) -> str:
+        bridge.uninstall()
+        self.cfg = {**CFG_DEFAULTS, **bridge.load_config()}
+        self._bst = bridge.status()
+        return "Desconectada. Tu settings.json quedó como estaba."
+
+    def run_demo(self) -> None:
+        threading.Thread(target=bridge.demo, daemon=True).start()
+
+    def open_panel(self, page: str | None = None) -> None:
+        from clawd.panel import Panel
+        if self.panel is None:
+            self.panel = Panel(self)
+        self.panel.show_all()
+        if page:
+            self.panel.show_page(page, focus=page == "agent")
+        self.panel.refresh()
+        self.panel.present()
 
     # ---------- sensores de fondo ----------
     def _watch(self) -> None:
@@ -516,28 +738,87 @@ class Clawd(Gtk.Window):
         cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
         cr.close_path()
 
+    def _bubble_frame(self, cr, bx, by, bw, bh, border=ORANGE) -> None:
+        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); self._rounded(cr, bx, by, bw, bh, 12); cr.fill_preserve()
+        cr.set_source_rgb(*border); cr.set_line_width(1.6); cr.stroke()
+        cx = W / 2
+        cr.move_to(cx - 9, by + bh); cr.line_to(cx + 2, by + bh + 16); cr.line_to(cx + 9, by + bh)
+        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); cr.fill_preserve(); cr.set_source_rgb(*border); cr.stroke()
+
     def _draw_bubble(self, cr) -> None:
+        self.buttons = []
+        if self.hub.pending and self.mode != "thinking":
+            self._draw_permission(cr, next(iter(self.hub.pending.values())))
+            return
         text = self.full_text[: self.shown] if self.mode != "thinking" else "· · ·"
         cr.set_font_size(13)
         lines = wrap(text, 42)
         bw = min(W - 20, max(cr.text_extents(l).width for l in lines) + 26)
         bh = len(lines) * 17 + 16; bx = (W - bw) / 2; by = 8.0
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.88); self._rounded(cr, bx, by, bw, bh, 12); cr.fill_preserve()
-        cr.set_source_rgb(*ORANGE); cr.set_line_width(1.6); cr.stroke()
-        cx = W / 2
-        cr.move_to(cx - 9, by + bh); cr.line_to(cx + 2, by + bh + 16); cr.line_to(cx + 9, by + bh)
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.88); cr.fill_preserve(); cr.set_source_rgb(*ORANGE); cr.stroke()
+        self._bubble_frame(cr, bx, by, bw, bh)
         y = by + 12
         for line in lines:
             cr.set_source_rgb(*ORANGE); cr.move_to(bx + 13, y); cr.show_text(line); y += 17
+
+    def _draw_permission(self, cr, p: dict) -> None:
+        """Burbuja con botones: aprobar sin volver a la terminal."""
+        col = RISK_RGB.get(p["risk"], ORANGE)
+        bw, bx, by = W - 20, 10.0, 6.0
+        cr.set_font_size(12.5)
+        detail = wrap(p["detail"] or p["tool"], 44)[:2]
+        bh = 30 + 16 * len(detail) + 18 + 34
+        self._bubble_frame(cr, bx, by, bw, bh, col)
+        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_source_rgb(*ORANGE); cr.move_to(bx + 12, by + 20)
+        cr.show_text(short(f"{p['project']} pide permiso · {p['tool']}", 40))
+        cr.select_font_face("DejaVu Sans Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(12); cr.set_source_rgb(0.93, 0.91, 0.88)
+        y = by + 38
+        for line in detail:
+            cr.move_to(bx + 12, y); cr.show_text(line); y += 16
+        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(11); cr.set_source_rgb(*col); cr.move_to(bx + 12, y)
+        left = max(0, int(p.get("deadline", 0) - time.time()))
+        cr.show_text(short(f"riesgo {p['risk']}: {p['why']}", 40) + (f" · {left}s" if left else ""))
+        y += 10
+        specs = [("Permitir", "allow", ORANGE, True), ("Denegar", "deny", RISK_RGB["alto"], False),
+                 ("Terminal", "terminal", (0.64, 0.62, 0.57), False)]
+        if p.get("suggestions"):
+            specs.insert(1, ("Siempre", "always", ORANGE, False))
+        gap, x = 6, bx + 12
+        width = (bw - 24 - gap * (len(specs) - 1)) / len(specs)
+        for text, action, c, filled in specs:
+            self._rounded(cr, x, y, width, 24, 8)
+            if filled:
+                cr.set_source_rgb(*c); cr.fill()
+                cr.set_source_rgb(0.10, 0.10, 0.10)
+            else:
+                cr.set_source_rgb(*c); cr.set_line_width(1.2); cr.stroke()
+                cr.set_source_rgb(*c)
+            cr.set_font_size(12)
+            ext = cr.text_extents(text)
+            cr.move_to(x + (width - ext.width) / 2 - ext.x_bearing, y + 16); cr.show_text(text)
+            self.buttons.append((x, y, width, 24, action))
+            x += width + gap
 
     def _rect(self, cr, ox, oy, x, y, w, h, color) -> None:
         cr.rectangle(ox + x * SCALE, oy + y * SCALE, w * SCALE, h * SCALE)
         cr.set_source_rgb(*color); cr.fill()
 
     def _pose(self) -> str:
+        mood = self.hub.mood()
+        if mood == "alert":
+            return "alert"
         if self.mode in ("thinking", "typing"):
             return "code"
+        if mood == "sad":
+            return "sad"
+        if mood in ("code",) or any(t.status == "running" for t in self.queue.tasks):
+            return "code"
+        if mood == "happy":
+            self.happy_until = max(self.happy_until, time.monotonic() + 0.2)
+        if mood == "worried":
+            return "worried"
         if self.idle > SLEEP_AFTER_MS:
             return "sleep"
         if self.audio:
@@ -552,6 +833,8 @@ class Clawd(Gtk.Window):
         sitting = pose in ("code", "work")
         sit = 6 if sitting else 0
         step = 1 if (self.frame // 6) % 2 == 0 else -1
+        if pose == "alert" and self.frame % 26 == 0:
+            self.bounce = 10
 
         leg_h = 7.5 if sitting else 15
         for tag, lx in LEGS:
@@ -563,6 +846,10 @@ class Clawd(Gtk.Window):
         if pose == "sleep":
             for ex, ey, ew, eh in (EYE_L, EYE_R):
                 self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
+        elif pose == "sad":
+            for ex, ey, ew, eh in (EYE_L, EYE_R):
+                self._rect(cr, ox, oy + sit, ex, ey + 4, ew, 4, EYE_DARK)
+            self._rect(cr, ox, oy + sit, EYE_R[0] + 2, EYE_R[1] + 10, 3, 4, (0.49, 0.64, 0.85))
         elif time.monotonic() < self.happy_until:
             for ex, ey, ew, eh in EYES_H:
                 self._rect(cr, ox, oy + sit, ex, ey, ew, eh, EYE_DARK)
@@ -570,14 +857,19 @@ class Clawd(Gtk.Window):
             for ex, ey, ew, eh in (EYE_L, EYE_R):
                 self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
         else:
+            big = 2 if pose == "alert" else 0
             for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey, ew, eh, EYE_DARK)
+                self._rect(cr, ox, oy + sit, ex - big / 2, ey - big / 2, ew + big, eh + big, EYE_DARK)
 
         # brazos
         if sitting:
             tap = int(2 * math.sin(self.frame / 2))
             self._rect(cr, ox, oy + sit, 61, 32 + tap, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
             self._rect(cr, ox, oy + sit, 78, 35 - tap, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
+        elif pose == "alert":
+            wave = int(3 * math.sin(self.frame / 3))
+            self._rect(cr, ox, oy + sit, ARM_L[0], ARM_L[1] - 8 + wave, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
+            self._rect(cr, ox, oy + sit, ARM_R[0], ARM_R[1] - 8 - wave, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
         else:
             self._rect(cr, ox, oy + sit, *ARM_L, hexc(ARM_FILL))
             self._rect(cr, ox, oy + sit, *ARM_R, hexc(ARM_FILL))
@@ -595,6 +887,14 @@ class Clawd(Gtk.Window):
         if pose == "music":
             for x, y, w, h, col in HEADPHONES:
                 self._rect(cr, ox, oy + sit, x, y, w, h, hexc(col))
+        if pose == "alert":   # signo de exclamación sobre la cabeza
+            blink_on = (self.frame // 6) % 2 == 0
+            if blink_on:
+                self._rect(cr, ox, oy + sit, 37, -22, 6, 11, ORANGE)
+                self._rect(cr, ox, oy + sit, 37, -8, 6, 5, ORANGE)
+        if pose == "worried":  # gota de sudor
+            self._rect(cr, ox, oy + sit, 66, -1, 4, 5, (0.49, 0.64, 0.85))
+            self._rect(cr, ox, oy + sit, 65, 2, 6, 5, (0.49, 0.64, 0.85))
         if pose == "sleep":
             cr.set_source_rgb(*ORANGE); cr.set_font_size(16)
             zz = int(self.frame / 12) % 3 + 1
@@ -606,6 +906,7 @@ class Clawd(Gtk.Window):
         cr.set_operator(cairo.OPERATOR_OVER)
         cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
         self._draw_bubble(cr)
+        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
         oy = 175 + int(3 * math.sin(self.frame / 7)) - self.bounce
         self._draw_clawd(cr, oy)
         return False
@@ -629,15 +930,42 @@ class Clawd(Gtk.Window):
         return False
 
     # ---------- interacción ----------
+    def _hit(self, x: float, y: float) -> str | None:
+        for bx, by, bw, bh, action in self.buttons:
+            if bx <= x <= bx + bw and by <= y <= by + bh:
+                return action
+        return None
+
     def _on_press(self, _w, event) -> None:
         if event.button == 3:
-            Gtk.main_quit()
-        elif event.button == 1:
-            self.drag = (int(event.x_root), int(event.y_root)); self._react("¡Me moviste!", 0.5)
+            self._menu(event)
+            return
+        if event.button != 1:
+            return
+        action = self._hit(event.x, event.y)
+        if action and self.hub.pending:
+            rid = next(iter(self.hub.pending))
+            decision = {"allow": "allow", "always": "allow", "deny": "deny"}.get(action)
+            self.decide(rid, decision, always=action == "always")
+            if action == "terminal":
+                self._say("Te lo dejo en la terminal.")
+            return
+        self.drag = (int(event.x_root), int(event.y_root))
+        self.press = (int(event.x_root), int(event.y_root), time.monotonic())
 
     def _on_release(self, _w, event) -> None:
-        if event.button == 1 and self.drag:
-            self.drag = None; self._react("¡Gracias por llevarme!", 0.4)
+        if event.button != 1 or not self.drag:
+            return
+        self.drag = None
+        if self.press:
+            px, py, t0 = self.press
+            moved = abs(int(event.x_root) - px) + abs(int(event.y_root) - py)
+            self.press = None
+            if moved < 6 and time.monotonic() - t0 < 0.5:
+                self._react("¡Abriendo el Centro de mando!", 0.6)
+                self.open_panel()
+                return
+        self._react("¡Gracias por llevarme!", 0.4)
 
     def _on_motion(self, _w, event) -> None:
         if self.drag:
@@ -646,13 +974,42 @@ class Clawd(Gtk.Window):
             self.drag = (int(event.x_root), int(event.y_root))
 
     def _on_enter(self, _w, _e) -> None:
-        if not self.drag and time.monotonic() > self.pet_cooldown:
+        if not self.drag and time.monotonic() > self.pet_cooldown and not self.hub.pending \
+                and not self.headline_shown and time.monotonic() > self.quiet_until:
             self._react(random.choice(PET_PHRASES), 1.2)
+
+    def _menu(self, event) -> None:
+        menu = Gtk.Menu()
+        items = [("Centro de mando", lambda: self.open_panel()),
+                 ("Nueva tarea para Claude…", lambda: self.open_panel("agent")),
+                 ("Sesiones de Claude Code", lambda: self.open_panel("sessions")),
+                 None,
+                 ("Silenciar 1 hora" if time.monotonic() > self.muted_until else "Quitar silencio", self._toggle_mute),
+                 ("Probar demo", self.run_demo),
+                 None,
+                 ("Salir", Gtk.main_quit)]
+        for it in items:
+            if it is None:
+                menu.append(Gtk.SeparatorMenuItem()); continue
+            mi = Gtk.MenuItem(label=it[0])
+            mi.connect("activate", lambda _m, f=it[1]: f())
+            menu.append(mi)
+        menu.show_all()
+        menu.popup_at_pointer(event)
+
+    def _toggle_mute(self) -> None:
+        if time.monotonic() > self.muted_until:
+            self.muted_until = time.monotonic() + 3600
+            self._say("Silencio por una hora. Sigo mirando.")
+        else:
+            self.muted_until = 0
+            self._say("De vuelta.")
 
     def _react(self, text: str, seconds: float) -> None:
         self.pet_cooldown = time.monotonic() + seconds
         self.happy_until = time.monotonic() + seconds
         self.quiet_until = time.monotonic() + seconds + 4
+        self.headline_shown = False
         self.full_text = text; self.shown = len(text); self.mode = "idle"; self.bounce = 12
         threading.Thread(target=_say_worker, args=(text,), daemon=True).start()
 
@@ -661,20 +1018,65 @@ class Clawd(Gtk.Window):
         if voice:
             threading.Thread(target=_say_worker, args=(text,), daemon=True).start()
 
+    def _claude_command(self, text: str) -> str | None:
+        """Preguntas rápidas sobre Claude Code, respondidas con datos reales."""
+        t = text.lower().strip(" ?¿!¡.")
+        if t in ("panel", "centro", "centro de mando", "dashboard"):
+            self.open_panel(); return "Abriendo el Centro de mando."
+        if t in ("demo", "prueba"):
+            self.run_demo(); return "Simulo una sesión de Claude Code…"
+        if t in ("uso", "limite", "límite", "limites", "límites", "cuanto me queda", "cuánto me queda"):
+            p = self.hub.usage.projection()
+            five, week = p.get("five_hour"), p.get("seven_day")
+            if not five:
+                return "Aún no tengo datos de uso. Abre Claude Code con la statusline de Clawd conectada."
+            msg = f"5 h: {five['used']:.0f}%, se reinicia {fmt_when(five['resets_at'], time.time())}."
+            if five["hits_before_reset"]:
+                msg += f" Ojo: al ritmo actual llegas al 100% {fmt_when(five['eta_full'], time.time())}."
+            if week:
+                msg += f" Semana: {week['used']:.0f}%."
+            return msg
+        if t in ("sesiones", "sesion", "sesión", "claude", "estado"):
+            ss = list(self.hub.sessions.values())
+            if not ss:
+                return "No veo sesiones de Claude Code abiertas."
+            parts = [f"{s.project} ({ {'thinking': 'pensando', 'tool': s.tool or 'trabajando', 'waiting': 'te espera', 'done': 'listo', 'error': 'error'}.get(s.state, 'en espera') })"
+                     for s in ss[:4]]
+            return f"{len(ss)} sesión(es): " + ", ".join(parts)
+        return None
+
+    def _default_folder(self) -> str:
+        recent = sorted(self.hub.sessions.values(), key=lambda s: -s.last)
+        if recent and recent[0].cwd and os.path.isdir(recent[0].cwd):
+            return recent[0].cwd
+        folder = self.cfg.get("default_project") or ""
+        return folder if os.path.isdir(folder) else str(HOME)
+
     def _on_send(self, _entry) -> None:
         prompt = self.entry.get_text().strip()
         if not prompt:
             return
         self.entry.set_text("")
         self.quiet_until = time.monotonic() + 30
-        quick = local_command(prompt)
+        self.headline_shown = False
+        quick = self._claude_command(prompt)
+        if quick is None:
+            quick = local_command(prompt)
         if quick is not None:
             self.full_text = quick; self.shown = len(quick); self.mode = "idle"; self.bounce = 10
             return
-        # El agente tiene acceso completo al PC: solo se usa con "!" explícito, nunca por palabras clave.
+        # Los agentes pueden tocar archivos: solo se usan con "!" explícito, nunca por palabras clave.
         if prompt.startswith("!"):
             order = prompt.lstrip("!").strip()
             if not order:
+                return
+            if self.queue.claude:
+                folder = self._default_folder()
+                task = Task(prompt=order, cwd=folder, mode=self.cfg.get("default_mode", "edit"),
+                            budget=float(self.cfg.get("default_budget", 2.0)))
+                self.queue.add(task)
+                self._say(f"Encargado a Claude Code en {os.path.basename(folder) or folder}. "
+                          "Te aviso al terminar (clic en mí para ver el progreso).")
                 return
             self.mode = "thinking"
             threading.Thread(target=lambda: GLib.idle_add(self._type, agent_ask(order), True), daemon=True).start()
@@ -687,10 +1089,11 @@ class Clawd(Gtk.Window):
             self.history.append({"role": "assistant", "content": reply})
             GLib.idle_add(self._type, reply, True)
         threading.Thread(target=_run, daemon=True).start()
-        # (la voz se lanza cuando llega la respuesta)
 
     def _sync(self) -> bool:
-        if self.mode != "idle" or self.idle > 60000 or time.monotonic() < self.quiet_until:
+        if self.mode != "idle" or self.idle > 60000 or time.monotonic() < self.quiet_until or self.hub.sessions:
+            return True
+        if not DB.exists():
             return True
         try:
             con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
@@ -708,6 +1111,12 @@ class Clawd(Gtk.Window):
             self._type("📣 " + clean(text))
         return True
 
+    def shutdown(self) -> None:
+        self._persist()
+        if self.server:
+            self.server.stop()
+        self.queue.stop()
+
 
 def _single_instance():
     """Evita dos Clawd a la vez (por ejemplo, autostart + servicio systemd)."""
@@ -722,8 +1131,19 @@ def _single_instance():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "install", "uninstall", "status", "demo"):
+        raise SystemExit(bridge.main(sys.argv[1:]))   # atajo: claude-mascot.py install
+    if "--panel" in sys.argv:
+        from clawd import ipc
+        if ipc.send({"kind": "open_panel"}, want_reply=True):
+            raise SystemExit(0)      # ya estaba abierta: solo mostramos el panel
     _LOCK = _single_instance()
     win = Clawd()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()
-    Gtk.main()
+    if "--panel" in sys.argv:
+        win.open_panel()
+    try:
+        Gtk.main()
+    finally:
+        win.shutdown()

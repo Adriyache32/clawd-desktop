@@ -4,9 +4,11 @@ set -uo pipefail
 
 APP_NAME="Clawd"
 SRC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_SRC="$SRC_DIR/../mascot/claude-mascot.py"
+MASCOT_SRC="$SRC_DIR/../mascot"
 BIN_DIR="$HOME/.local/bin"
-APP="$BIN_DIR/claude-mascot.py"
+APP_DIR="$HOME/.local/share/clawd/app"
+APP="$APP_DIR/claude-mascot.py"
+LAUNCHER="$BIN_DIR/clawd"
 UNIT_DIR="$HOME/.config/systemd/user"
 AUTOSTART_DIR="$HOME/.config/autostart"
 UNIT="$UNIT_DIR/claude-mascot.service"
@@ -144,8 +146,20 @@ save_model() {
 }
 
 install_files() {
-  mkdir -p "$BIN_DIR" "$UNIT_DIR" "$AUTOSTART_DIR"
-  install -m 755 "$APP_SRC" "$APP"
+  mkdir -p "$BIN_DIR" "$UNIT_DIR" "$AUTOSTART_DIR" "$APP_DIR"
+  rm -rf "$APP_DIR/clawd"
+  cp -r "$MASCOT_SRC/clawd" "$APP_DIR/"
+  find "$APP_DIR" -name __pycache__ -prune -exec rm -rf {} +
+  install -m 755 "$MASCOT_SRC/claude-mascot.py" "$APP"
+  [ -f "$MASCOT_SRC/clawd-official.png" ] && install -m 644 "$MASCOT_SRC/clawd-official.png" "$APP_DIR/"
+  rm -f "$BIN_DIR/claude-mascot.py"   # versión antigua (un solo archivo)
+  cat > "$LAUNCHER" <<EOF
+#!/bin/sh
+# clawd            abre la mascota (clawd --panel abre el Centro de mando)
+# clawd install    conecta Clawd con Claude Code · clawd uninstall · clawd status · clawd demo
+exec /usr/bin/python3 "$APP" "\$@"
+EOF
+  chmod 755 "$LAUNCHER"
   local model; model=$(model_id "$(recommend)")
   cat > "$UNIT" <<EOF
 [Unit]
@@ -178,6 +192,17 @@ Exec=sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --
 Terminal=false
 Categories=Utility;
 EOF
+  mkdir -p "$HOME/.local/share/applications"
+  cat > "$HOME/.local/share/applications/clawd-panel.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=Clawd · Centro de mando
+Comment=Sesiones, límites de uso y agente de Claude Code
+Exec=/usr/bin/python3 "$APP" --panel
+Icon=$APP_DIR/clawd-official.png
+Terminal=false
+Categories=Development;Utility;
+EOF
   systemctl --user daemon-reload
   systemctl --user enable claude-mascot.service >/dev/null 2>&1 || true
 }
@@ -208,17 +233,31 @@ start_app() {
   systemctl --user restart claude-mascot.service >/dev/null 2>&1 || true
   sleep 1
   if systemctl --user is-active claude-mascot.service >/dev/null 2>&1; then
-    pause_ok "Clawd está corriendo. Clic derecho sobre ella para cerrarla."
+    pause_ok "Clawd está corriendo. Clic: Centro de mando · clic derecho: menú."
   else
     info "No arrancó. Revisa: systemctl --user status claude-mascot"
   fi
 }
 
+connect_claude() {
+  if ! command -v claude >/dev/null 2>&1; then
+    info "No encontré Claude Code (comando claude). Cuando lo instales ejecuta: clawd install"
+    return 0
+  fi
+  confirm "¿Conectar Clawd con Claude Code? (hooks + statusline; respalda tu settings.json)" || return 0
+  local flags=""
+  confirm "¿Aprobar permisos de Claude desde la burbuja de Clawd?" && flags="--approvals"
+  /usr/bin/python3 "$APP" install $flags
+}
+
 do_install() {
   have_deps || install_deps || { info "Sin dependencias no puedo seguir."; return; }
-  have_ollama || install_ollama
+  if confirm "¿Instalar también Ollama para conversar con Clawd sin internet? (opcional)"; then
+    have_ollama || install_ollama
+  fi
   install_files
   have_ollama && choose_model
+  connect_claude
   start_app
 }
 
@@ -232,8 +271,11 @@ show_status() {
 
 do_uninstall() {
   confirm "¿Desinstalar Clawd? (no borra los modelos de Ollama)" || return
+  [ -f "$APP" ] && /usr/bin/python3 "$APP" uninstall >/dev/null 2>&1 || true
   systemctl --user disable --now claude-mascot.service >/dev/null 2>&1 || true
-  rm -f "$UNIT" "$AUTOSTART_DIR/claude-mascot.desktop" "$APP"
+  rm -f "$UNIT" "$AUTOSTART_DIR/claude-mascot.desktop" "$LAUNCHER" "$BIN_DIR/claude-mascot.py" \
+        "$HOME/.local/share/applications/clawd-panel.desktop"
+  rm -rf "$APP_DIR"
   systemctl --user daemon-reload
   pause_ok "Desinstalado."
 }
@@ -245,6 +287,7 @@ main() {
     choice=$(menu "¿Qué quieres hacer?" \
       "Instalar todo (Clawd + Ollama + LobeChat)" \
       "Instalar Clawd (consola)" \
+      "Conectar con Claude Code" \
       "Instalar LobeChat" \
       "Instalador web (requiere navegador)" \
       "Elegir modelo" \
@@ -255,6 +298,7 @@ main() {
     case "$choice" in
       "Instalar todo"*) do_install; have_ollama && install_lobechat ;;
       "Instalar Clawd"*) do_install ;;
+      "Conectar"*) connect_claude ;;
       "Instalar LobeChat"*) install_lobechat ;;
       "Instalador web"*) python3 "$SRC_DIR/webui.py" ;;
       Elegir*)    choose_model ;;

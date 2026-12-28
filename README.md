@@ -1,71 +1,130 @@
 # Clawd Desktop
 
-**Clawd, la mascota de Claude Code, viva en tu escritorio Linux.** Flota sin fondo sobre tus ventanas, se sienta a teclear cuando trabajas, duerme cuando no usas el PC, se pone audífonos si suena música y conversa contigo con un modelo de IA **local** (Ollama), sin enviar nada a internet.
+**El copiloto de escritorio para Claude Code.** Clawd, la mascota de Claude Code, vive sobre tus ventanas y vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, proyecta cuándo vas a chocar con el límite de 5 horas y lanza tareas como agente independiente en su propia rama de git.
 
-![Clawd](clawd-official.png)
+![Centro de mando](docs/screenshots/panel-overview.png)
 
 > Clawd es un personaje de Anthropic. Este proyecto es un homenaje no oficial y no está afiliado ni respaldado por Anthropic.
 
-## Por qué Clawd Desktop
+## El problema
 
-- **Ligera de verdad:** un solo archivo Python de unos 20 KB. Usa ~8 MB de RAM en reposo y ~47 MB en el pico.
-- **IA local y privada:** responde con Ollama. El modelo se carga solo mientras chateas y se descarga a los 30 segundos.
-- **Cuida tu RAM sola:** si queda poca memoria libre, cambia a un modelo más chico o no carga ninguno.
-- **Viva:** reacciona al cursor, al teclado, a la música y a la actividad de tu agente de código.
-- **Útil:** abre apps, busca en el navegador, controla el volumen y, si tú se lo pides con `!`, le pasa la tarea a un agente de OpenCode.
-- **Con voz opcional:** ElevenLabs, Piper (offline) o espeak-ng.
+Quien usa Claude Code todo el día conoce estos dolores:
+
+| Dolor | Qué hace Clawd |
+|---|---|
+| Claude espera un permiso y nadie lo ve durante 20 minutos | Burbuja sobre el escritorio y notificación con **Permitir / Siempre / Denegar**, con nivel de riesgo del comando (`rm -rf`, `push --force`, `sudo`, `curl \| sh`, `.env`...) |
+| El límite de 5 horas llega por sorpresa | Anillos de uso de 5 h y semanal con **proyección**: "al ritmo actual llegas al 100% a las 10:15" |
+| Varias sesiones en paralelo, no sabes cuál terminó | Vista de **Sesiones** con estado, proyecto, contexto, costo y líneas cambiadas |
+| Claude se queda en un bucle de errores | Detección de **atascos**: tres fallos seguidos en 15 minutos generan una alerta |
+| El contexto se llena y compacta sin aviso | Aviso al 80% y registro de cada compactación |
+| Retomar una sesión vieja sale caro | Aviso del costo estimado al retomar |
+| Quieres delegar una tarea y seguir con lo tuyo | **Agente**: `claude -p` en segundo plano, en una rama `clawd/...`, con tope de gasto y modos plan / editar / automático |
+| Se te acabó el límite y la tarea queda a medias | Cola **"cuando se reinicie el límite"**: la tarea parte sola al reinicio |
+
+## Capturas
+
+| | |
+|---|---|
+| ![Permiso](docs/screenshots/pet-permission.png) | ![Sesiones](docs/screenshots/panel-sessions.png) |
+| Clawd pide permiso por Claude, con el riesgo a la vista | Todas tus sesiones en un vistazo |
+| ![Agente](docs/screenshots/panel-agent.png) | ![Actividad](docs/screenshots/panel-activity.png) |
+| Tareas en segundo plano con rama, diff y costo | Línea de tiempo de todo lo que hizo Claude |
+| ![Ajustes](docs/screenshots/panel-settings.png) | ![Listo](docs/screenshots/pet-done.png) |
+| Umbrales, avisos y privacidad | Clawd celebra cuando Claude termina |
 
 ## Inicio rápido
 
 ```bash
 git clone https://github.com/Adriyache32/clawd-desktop
 cd clawd-desktop/packages/suite
-./install.sh
+./install.sh          # menú: Instalar todo
 ```
 
-El instalador es un menú de terminal y no necesita navegador. La opción **Instalar todo**:
+El instalador:
 
-1. Instala las dependencias del sistema con `pacman`, `apt` o `dnf`.
-2. Instala Ollama si falta.
-3. Recomienda un modelo según tu RAM y lo descarga.
-4. Instala Clawd como servicio de usuario con arranque automático.
-5. Opcional: levanta **LobeChat** en `http://localhost:3210`, una interfaz de chat conectada a tus modelos locales.
+1. Instala las dependencias (GTK 3, PyGObject, pycairo) con `pacman`, `apt` o `dnf`.
+2. Copia Clawd a `~/.local/share/clawd/app` y crea el comando `clawd`.
+3. Si tienes Claude Code, ofrece **conectarlo** (hooks + statusline). Respalda tu `settings.json` antes de tocarlo.
+4. Deja Clawd como servicio de usuario con arranque automático.
+5. Opcional: Ollama para conversar con Clawd sin internet, y LobeChat.
 
-Solo la primera descarga (modelos y LobeChat) necesita internet. Después todo funciona offline.
-
-¿Solo quieres probarla? Con las dependencias instaladas:
+Si ya tienes Clawd instalada:
 
 ```bash
-python3 packages/mascot/claude-mascot.py
+clawd install               # conecta Claude Code (hooks + statusline)
+clawd install --approvals   # además, aprueba permisos desde la burbuja
+clawd status                # qué ve Clawd ahora mismo
+clawd demo                  # simula una sesión sin gastar tokens
+clawd --panel               # abre el Centro de mando
+clawd uninstall             # desconecta y deja tu configuración como estaba
 ```
+
+Reinicia tus sesiones de Claude Code después de conectar.
+
+## Cómo funciona
+
+```
+Claude Code ──hooks──▶ clawd/bridge.py ──socket Unix 0600──▶ Clawd (mascota + Centro de mando)
+            ──statusline──▶  (uso de 5 h / semanal, contexto, costo)
+Clawd ──claude -p --output-format stream-json──▶ Agente en rama git propia
+```
+
+- **Hooks** de Claude Code (SessionStart, PreToolUse, PostToolUse, PostToolUseFailure, Notification, Stop, Pre/PostCompact, SessionEnd y más). Todos son asíncronos y no frenan a Claude, salvo `PermissionRequest`, que solo se instala con `--approvals` y espera tu respuesta unos segundos antes de devolver la decisión a la terminal.
+- **Statusline**: Clawd muestra modelo, contexto y uso. Si ya tenías una statusline propia, la conserva y la encadena.
+- **Sin Clawd abierta** los hooks terminan al instante y Claude Code sigue igual.
+- Eventos nuevos (como `Interrupt`) solo se registran si tu versión de Claude Code los soporta, para que `/doctor` quede limpio.
+
+## Centro de mando
+
+Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nueva tarea, Sesiones, Silenciar 1 h, Demo, Salir).
+
+| Sección | Qué tiene |
+|---|---|
+| Resumen | Límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
+| Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
+| Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
+| Actividad | Línea de tiempo de herramientas, errores, permisos y compactaciones |
+| Ajustes | Conexión con Claude Code, avisos, sonidos, umbrales y privacidad |
+
+## Agente independiente
+
+Una tarea del agente es una sesión de Claude Code sin terminal:
+
+- Corre `claude -p` con `--permission-mode plan|acceptEdits|auto`, `--max-budget-usd` y tu modelo.
+- Si la carpeta es un repo git, crea la rama `clawd/<tarea>-<id>` para que nada toque tu rama de trabajo.
+- Al terminar guarda resultado, costo y diffstat. Puedes repetirla, cancelarla o continuarla en la terminal con `claude --resume`.
+- Desde el chat de la mascota: `! agrega tests para src/cart.ts`.
+
+## Privacidad y seguridad
+
+- **Sin telemetría.** Nada sale de tu PC: los hooks hablan con Clawd por un socket Unix con permisos 0600 en `$XDG_RUNTIME_DIR`.
+- Clawd nunca aprueba nada sola. Si no respondes a tiempo, la decisión vuelve a la terminal.
+- `clawd install` respalda `settings.json` y `clawd uninstall` quita solo lo que agregó Clawd.
+- El agente trabaja en una rama aparte y con tope de gasto.
+- El instalador web opcional escucha solo en `127.0.0.1`, exige un token por sesión y rechaza peticiones de otras webs.
+- Las claves de NVIDIA y ElevenLabs se leen de archivos con permisos 600 o de variables de entorno.
 
 ## Requisitos
 
 | Necesario | Opcional |
 |---|---|
-| Linux con X11 y compositor (en XFCE: `xfwm4` con composición activa) | `xprintidle` para dormir cuando no usas el PC |
-| Python 3.11+ con PyGObject y pycairo | `playerctl` para detectar música |
-| GTK 3 | ImageMagick o `scrot` para capturas |
-| | Ollama para conversar (el instalador lo instala) |
+| Linux con X11 y compositor | Claude Code (para todo lo de arriba) |
+| Python 3.11+ con PyGObject y pycairo, GTK 3 | `notify-send` y `canberra-gtk-play` o `pw-play` para avisos y sonidos |
+| | `xprintidle`, `playerctl`, Ollama |
 
-## Uso
+## La mascota
 
-Escribe en la barra que aparece bajo Clawd:
+Además de vigilar a Claude, Clawd sigue siendo una mascota: se sienta a teclear cuando Claude trabaja, levanta los brazos cuando necesita tu atención, se preocupa cuando hay un atasco, celebra cuando termina, duerme cuando no usas el PC y se pone audífonos si suena música.
+
+Escribe en la barra bajo Clawd:
 
 | Escribes | Qué pasa |
 |---|---|
-| Cualquier pregunta | Responde el modelo local |
-| `abre youtube`, `abre la terminal`, `abre archivos`, `abre spotify`, `abre la calculadora` | Abre la app que tengas instalada |
-| `busca <tema>` | Busca en tu navegador predeterminado |
-| `sube el volumen`, `baja el volumen` | Ajusta el volumen (PipeWire, PulseAudio o ALSA) |
-| `captura` | Guarda una captura en tu carpeta de Imágenes |
-| `bloquea` | Bloquea la sesión |
-| `calla`, `habla` | Apaga o enciende la voz |
-| `! <orden>` | Le pasa la orden al agente de OpenCode, que **sí puede modificar tu PC** |
-
-Los comandos solo se activan cuando la frase **empieza** con el verbo, así que preguntas como "¿por qué se ve mal mi pantalla?" van al modelo y no disparan una acción.
-
-Interacción: pasa el cursor para acariciarla, haz clic y arrastra para moverla, y clic derecho para cerrarla.
+| `uso`, `sesiones`, `panel`, `demo` | Resumen de límites, sesiones activas, abre el panel o simula una sesión |
+| `! <tarea>` | Lanza la tarea con el agente de Claude Code (o OpenCode si no hay `claude`) |
+| `abre youtube`, `abre la terminal`, `busca <tema>` | Abre apps o busca en el navegador |
+| `sube el volumen`, `captura`, `bloquea`, `calla`, `habla` | Atajos del sistema |
+| Cualquier pregunta | Responde el modelo local (Ollama) |
 
 ## Modelos
 
@@ -102,11 +161,10 @@ Antes de cada respuesta, Clawd mira la memoria libre:
 | 0.7 a 1.6 GB | Usa el más pequeño (0.5b), contexto 512, lo libera al instante |
 | Menos de 0.7 GB | No carga ningún modelo y te avisa en la burbuja |
 
-### Consumo medido
+### Consumo medido (v3, solo la mascota)
 
 | Recurso | Consumo |
 |---|---|
-| Código | 20 KB, un solo archivo |
 | RAM de la mascota | ~8 MB en reposo, ~47 MB en el pico |
 | RAM del modelo | 0.4 a 4.7 GB según el modelo, solo mientras chateas |
 | Disco: dependencias | ~60 a 80 MB, suelen venir instaladas |
@@ -141,27 +199,23 @@ Todo se ajusta con variables de entorno o en `~/.config/clawd/profile.env`. Los 
 | `MASCOT_BROWSER`, `MASCOT_TERMINAL`, `MASCOT_FILES` | se detectan solos | Apps que abre |
 | `MASCOT_OPENCODE`, `MASCOT_AGENT_MODEL` | `opencode` del PATH | Agente para las órdenes con `!` |
 
-## Privacidad y seguridad
-
-- Con un modelo local, tus conversaciones no salen de tu PC.
-- El agente con acceso al sistema solo se usa cuando la orden empieza con `!`.
-- El instalador web opcional escucha solo en `127.0.0.1`, exige un token por sesión y rechaza peticiones de otras webs.
-- Las claves de NVIDIA y ElevenLabs se leen de archivos con permisos 600 o de variables de entorno, nunca del código.
-
 ## Estructura
 
-| Paquete | Qué es |
+| Ruta | Qué es |
 |---|---|
-| [`packages/mascot`](packages/mascot) | La mascota (Python, GTK 3, cairo) |
+| [`packages/mascot/claude-mascot.py`](packages/mascot/claude-mascot.py) | La mascota (GTK 3 + cairo) |
+| [`packages/mascot/clawd/`](packages/mascot/clawd) | `core` (estado y alertas), `bridge` (hooks y statusline), `ipc`, `agent`, `panel`, `notify` |
+| [`packages/mascot/tests/`](packages/mascot/tests) | Tests sin GTK, con un `claude` falso |
 | [`packages/suite`](packages/suite) | Instalador de terminal, instalador web opcional y LobeChat |
-| [`packages/normal`](packages/normal) | Perfil equilibrado: modelo decente y voz, sin recortes |
-| [`packages/optimized`](packages/optimized) | Perfil para poca RAM: sin voz, el modelo se libera al instante |
+| [`packages/normal`](packages/normal), [`packages/optimized`](packages/optimized) | Perfiles de configuración |
 
-Sprite pixel-art reconstruido en cairo a partir del de Claude Code. Estados: `idle`, `code`, `work`, `think`, `sleep`, `music` y `happy`.
+```bash
+python3 -m unittest discover -s packages/mascot/tests
+```
 
 ## Contribuir
 
-Los issues y pull requests son bienvenidos. Ver [CONTRIBUTORS.md](CONTRIBUTORS.md). Autor y mantenedor: **Adriyache32**.
+Los issues y pull requests son bienvenidos. Ver [CONTRIBUTORS.md](CONTRIBUTORS.md) y [CHANGELOG.md](CHANGELOG.md). Autor y mantenedor: **Adriyache32**.
 
 ## Licencia
 
