@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Clawd v4: la mascota de escritorio que acompaña a Claude Code.
+"""Clawd v5: la mascota de escritorio que acompaña a Claude Code.
 
 Vigila tus sesiones de Claude Code (hooks + statusline), te avisa cuando te
 necesita, cuida tus límites de uso, detecta cuando Claude se atasca y ejecuta
@@ -127,8 +127,30 @@ def sh(cmd: list[str], timeout: int = 15) -> str:
         return f"(fallo {type(exc).__name__})"
 
 
+_WL_CURSOR: str | None = None
+_WL_SINCE = time.monotonic()
+
+
+def _wayland_idle_ms() -> int | None:
+    """En Wayland no existe xprintidle: medimos la quietud del cursor (Hyprland)."""
+    global _WL_CURSOR, _WL_SINCE
+    if shutil.which("hyprctl"):
+        out = sh(["hyprctl", "cursorpos"], timeout=3).strip()
+        if re.fullmatch(r"-?\d+,\s*-?\d+", out):
+            if out != _WL_CURSOR:
+                _WL_CURSOR, _WL_SINCE = out, time.monotonic()
+            return int((time.monotonic() - _WL_SINCE) * 1000)
+    return None
+
+
 def idle_ms() -> int:
-    return int(sh(["xprintidle"]) or 0) if shutil.which("xprintidle") else 0
+    """Milisegundos sin actividad del usuario. 0 si no se puede saber; nunca lanza."""
+    if shutil.which("xprintidle"):
+        out = sh(["xprintidle"], timeout=5).strip()
+        if out.isdigit():
+            return int(out)
+        # Bajo XWayland responde "screen saver extension not supported".
+    return _wayland_idle_ms() or 0
 
 
 def audio_playing() -> bool:
@@ -775,11 +797,18 @@ class Clawd(Gtk.Window):
     # ---------- sensores de fondo ----------
     def _watch(self) -> None:
         while True:
-            self.idle = idle_ms(); self.audio = audio_playing()
-            self.opencode = opencode_active()
+            # Un sensor que falla no debe matar al resto del bucle.
+            for name, sensor in (("idle", idle_ms), ("audio", audio_playing), ("opencode", opencode_active)):
+                try:
+                    setattr(self, name, sensor())
+                except Exception:  # noqa: BLE001
+                    pass
             now = time.monotonic()
             if PROPS.exists() and now - getattr(self, "_mc_at", 0.0) > 60:
-                self.players = mc_players(); self._mc_at = now
+                try:
+                    self.players = mc_players(); self._mc_at = now
+                except Exception:  # noqa: BLE001
+                    pass
             time.sleep(3)
 
     # ---------- dibujo ----------
@@ -1224,6 +1253,12 @@ def _single_instance():
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help", "help"):
+        print(__doc__)
+        print("Comandos: install, uninstall, status, demo, setup, models, recommend, key,")
+        print("          council|consejo, ext, super, guard, hook, statusline")
+        print("Sin argumentos abre la mascota; --panel abre el Centro de mando.")
+        raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "guard", "install", "uninstall", "status", "demo",
                                              "setup", "models", "recommend", "key", "council", "consejo", "ext",
                                              "super"):

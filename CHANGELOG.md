@@ -1,5 +1,15 @@
 # Cambios
 
+## 5.0.1
+
+Arreglos para Wayland y para la línea de comandos.
+
+- **Sensores**: `idle_ms()` ya no revienta cuando `xprintidle` responde texto (`screen saver extension not supported`, típico bajo XWayland). Antes el hilo de sensores moría al arrancar y la mascota se quedaba sin dormir, sin pose de música y sin detectar trabajo.
+- **Wayland**: sin `xprintidle` se mide la quietud con `hyprctl cursorpos` (Hyprland), con acumulación propia del tiempo de inactividad.
+- **Robustez**: cada sensor del bucle corre aislado; si uno falla, los demás siguen vivos.
+- **CLI**: `clawd --help` (y `-h`, `help`) imprime la ayuda en vez de abrir la ventana.
+- 6 tests nuevos (`tests/test_sensores.py`).
+
 ## 5.0.0
 
 Clawd se configura sola y suma seguridad, varios cerebros y extensiones.
