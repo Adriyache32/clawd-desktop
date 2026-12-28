@@ -16,6 +16,7 @@ describir en una frase.
 | 6.2.0 | publicado | Modelo local para programar |
 | 6.3.0 | publicado | Documentación y salida |
 | 6.3.5 | en revisión | Cambios menores: `clawd --version`, copy visible, regla de versiones e instalador web rediseñado |
+| 6.4.0 | en revisión | Trabajo activo: la mascota vigila a Claude Code, OpenCode y Codex |
 
 ## Sprint 1 — 6.1.0, extensiones en el agente correcto
 
@@ -56,6 +57,18 @@ segundos y lo pueda probar sin cuenta.
 | Comparación | Tabla con Clawd on Desk y las alternativas, incluyendo lo que ellos tienen y nosotros no |
 | Kit de lanzamiento | Texto para Show HN, tres subreddits y ficha para el registro de MCP |
 | Paquete | `.deb` o AppImage reproducible (`packaging/`) |
+
+## Sprint 4 — 6.4.0, la mascota vigila a los tres agentes
+
+**Objetivo:** saber de un vistazo qué agente está trabajando y en qué, sin abrir
+cada terminal.
+
+| Tarea | Hecho cuando |
+|---|---|
+| Detector `clawd/activity.py` | Detecta trabajo activo en Claude Code, OpenCode y Codex; si falta una fuente, degrada sin romper |
+| Burbuja | Con trabajo activo, la burbuja dice «<agente> trabaja en <proyecto>» |
+| Centro de mando | Tarjeta de actividad arriba del Resumen, con agente, proyecto y detalle |
+| Tests | `tests/test_activity.py` sin GTK, incluido el esquema v2 de OpenCode |
 
 ## Reglas de release
 

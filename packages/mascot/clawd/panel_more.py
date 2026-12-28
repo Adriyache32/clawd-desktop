@@ -334,7 +334,7 @@ class MorePages:
     # ================================================================ modelos
     def _build_models(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Modelos", "El cerebro del chat de Clawd y de la revisión por varios modelos. Clawd elige el proveedor disponible de mayor calidad; "
+        page = self._page("Modelos", "El modelo del chat de Clawd y de la revisión por varios modelos. Clawd elige el proveedor disponible de mayor calidad; "
                                      "tú solo pegas una clave gratis si quieres respuestas mejores.")
         self.brain_card = W.card("attention", spacing=6)
         page.pack_start(self.brain_card, False, False, 0)
@@ -372,7 +372,7 @@ class MorePages:
         brain = self.app.cfg.get("brain")
         auto = not brain
         current = brain or (recs[0] if recs else None)
-        self.brain_card.pack_start(W.label("CEREBRO ACTUAL", "h2"), False, False, 0)
+        self.brain_card.pack_start(W.label("MODELO ACTUAL", "h2"), False, False, 0)
         line = Gtk.Box(spacing=10)
         line.pack_start(W.label(P.label(current) if current else "Ninguno disponible", "h1"), False, False, 0)
         line.pack_start(W.pill("automático" if auto else "elegido por ti", "done" if auto else "waiting"), False, False, 0)
@@ -402,7 +402,7 @@ class MorePages:
             row.pack_end(b, False, False, 0)
             self.recs_box.pack_start(row, False, False, 0)
         if not local:
-            tip = W.label(f"Revisión por varios modelos: con tu RAM, instala Ollama y el modelo {pick} ({why}) para tener un cerebro "
+            tip = W.label(f"Revisión por varios modelos: con tu RAM, instala Ollama y el modelo {pick} ({why}) para tener un modelo "
                           f"privado y sin límites:  ollama pull {pick}", "small", "muted", wrap=True, selectable=True)
             self.recs_box.pack_start(tip, False, False, 0)
         self._render_providers()

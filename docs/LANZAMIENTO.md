@@ -1,6 +1,6 @@
-# Kit de lanzamiento (v6.3.5)
+# Kit de lanzamiento (v6.4.0)
 
-Antes de publicar: release `v6.3.5` con el `.deb` adjunto, CI en verde y
+Antes de publicar: release `v6.4.0` con el `.deb` adjunto, CI en verde y
 `sha256` del paquete en las notas. Responde los comentarios como mantenedor,
 sin defender de más: si algo no lo hace, dilo.
 
@@ -20,6 +20,7 @@ started as a pixel crab that reacted to my Claude Code sessions; it is now a
 small Python/GTK app that:
 
 - shows a permission bubble with Allow / Always / Deny and a risk level
+- shows which agent is working right now and on which project (Claude Code, OpenCode, Codex)
 - blocks catastrophic commands through a PreToolUse hook (off / watchful / strict)
 - projects the 5-hour and weekly usage limits and shows context usage
 - runs background tasks with `claude -p` in their own git branch
@@ -129,7 +130,7 @@ borrador para cuando exista un paquete publicado (PyPI/npm) del servidor
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.Adriyache32/clawd-desktop",
   "description": "Read-only status, extensions and local coder recommendation from Clawd Desktop.",
-  "version": "6.3.5",
+  "version": "6.4.0",
   "repository": {
     "url": "https://github.com/Adriyache32/clawd-desktop",
     "source": "github"
@@ -138,7 +139,7 @@ borrador para cuando exista un paquete publicado (PyPI/npm) del servidor
     {
       "registryType": "pypi",
       "identifier": "clawd-desktop",
-      "version": "6.3.5",
+      "version": "6.4.0",
       "transport": { "type": "stdio" }
     }
   ]

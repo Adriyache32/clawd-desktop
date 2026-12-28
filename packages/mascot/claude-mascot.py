@@ -36,6 +36,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clawd import __version__, bridge, notify  # noqa: E402
+from clawd import activity as ACT  # noqa: E402
 from clawd import providers  # noqa: E402
 from clawd.agent import Task, TaskQueue  # noqa: E402
 from clawd.core import Hub, fmt_when, short  # noqa: E402
@@ -69,20 +70,18 @@ RAM_GUARD = os.environ.get("MASCOT_RAM_GUARD", "on") == "on"
 W, H = 360, 400
 SLEEP_AFTER_MS = 8 * 60 * 1000
 
-TORSO = (10, 0, 60, 40, "#D9835F")
-EYE_L, EYE_R = (16, 6, 8, 8), (56, 6, 8, 8)
-EYES_H = ((15, 10, 4, 4), (19, 6, 4, 4), (23, 10, 4, 4), (55, 10, 4, 4), (59, 6, 4, 4), (63, 10, 4, 4))
-LEGS = (("a", 10), ("b", 27.4), ("a", 44.8), ("b", 62.2))
-LEG_FILL, ARM_FILL = "#C46F4D", "#D9835F"
-ARM_L, ARM_R = (-7, 14, 17, 12), (70, 14, 17, 12)
-SCREEN = [(86, 46, 28, 5), (87.5, 41, 28, 5), (89, 36, 28, 5), (90.5, 31, 28, 5), (92, 26, 28, 5), (93.5, 21, 28, 5)]
-SCREEN_TEXT = [(95, 35), (98, 32), (98, 38), (102, 38), (104, 35), (106, 32), (110, 32), (110, 38), (113, 35)]
-KEYS_BASE = (64, 51, 46, 4, "#5B6B7A")
-KEYS = [(66, 52), (72, 52), (78, 52), (84, 52), (90, 52), (96, 52), (102, 52)]
-HEADPHONES = ((8, -2, 64, 6, "#3B3B42"), (2, 4, 10, 14, "#A9CDC7"), (68, 4, 10, 14, "#A9CDC7"))
 EYE_DARK = (0.14, 0.14, 0.13)
-SCALE = 2.3
-SPRITE_MINX, SPRITE_MAXX = -7, 110
+SCALE = 2.45
+# Paleta del personaje y la burbuja (misma base que el panel y el instalador web).
+INK = (0.075, 0.071, 0.063)
+SURFACE = (0.106, 0.098, 0.086)
+BORDER = (0.255, 0.231, 0.196)
+TEXT = (0.941, 0.918, 0.863)
+MUTED = (0.64, 0.60, 0.54)
+ORANGE = (0.878, 0.478, 0.329)
+ORANGE_DARK = (0.745, 0.384, 0.259)
+ORANGE_LIGHT = (0.941, 0.62, 0.475)
+EYE = (0.12, 0.105, 0.09)
 
 
 
@@ -342,7 +341,7 @@ def brain_ask(prompt: str, history: list, cfg: dict) -> str:
         return ollama_ask(prompt, history)
     chain = brain_chain(cfg)
     if not chain:
-        return ("Aún no tengo cerebro: abre Modelos en el Centro de mando y pega una clave gratis "
+        return ("Aún no tengo modelo: abre Modelos en el Centro de mando y pega una clave gratis "
                 "(Google AI Studio o Groq), o instala Ollama.")
     if chain[0]["provider"] == "ollama":
         reply = ollama_ask(prompt, history, chain[0]["model"])
@@ -637,7 +636,7 @@ class Clawd(Gtk.Window):
         self.mode = "idle"; self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
         self.last_sync = None; self.drag = None; self.press = None
         self.quiet_until = 0.0; self.happy_until = 0.0; self.pet_cooldown = 0.0; self.muted_until = 0.0
-        self.idle = 0; self.audio = False; self.opencode = False; self.players = ""
+        self.idle = 0; self.audio = False; self.opencode = False; self.activity = None; self.players = ""
         self.history: list = []
         self.headline_shown = False
         self.buttons: list[tuple[float, float, float, float, str]] = []
@@ -669,7 +668,13 @@ class Clawd(Gtk.Window):
         self.entry = Gtk.Entry(); self.entry.set_placeholder_text("háblame, '! tarea' para Claude, o clic en mí…")
         self.entry.connect("activate", self._on_send)
         provider = Gtk.CssProvider()
-        provider.load_from_data(b"*,window,box,entry,entry:focus{background-color:transparent;background-image:none;border:none;box-shadow:none;outline:none;color:#d97757;caret-color:#d97757;}")
+        provider.load_from_data(
+            b"*,window,box{background-color:transparent;background-image:none;border:none;box-shadow:none;}"
+            b"entry{background-color:#1b1916;border:1px solid #35302a;border-radius:13px;"
+            b"padding:8px 12px;margin:0 16px 12px 16px;color:#efeae0;caret-color:#e07a54;"
+            b"box-shadow:none;outline:none;}"
+            b"entry:focus{border-color:#5a4a3d;}"
+            b"entry selection{background-color:#e07a54;color:#131210;}")
         self.entry.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_USER)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         box.pack_start(self.area, True, True, 0); box.pack_start(self.entry, False, False, 0)
@@ -778,6 +783,8 @@ class Clawd(Gtk.Window):
         running = next((t for t in self.queue.tasks if t.status == "running"), None)
         if not line and running and running.log:
             line = f"Agente · {short(running.log[-1]['text'], 70)}"
+        if not line and self.activity:
+            line = ACT.bubble_line(self.activity)
         if line and line != self.full_text:
             self.full_text = line; self.shown = len(line); self.headline_shown = True
         elif not line and self.headline_shown:
@@ -866,11 +873,17 @@ class Clawd(Gtk.Window):
     def _watch(self) -> None:
         while True:
             # Un sensor que falla no debe matar al resto del bucle.
-            for name, sensor in (("idle", idle_ms), ("audio", audio_playing), ("opencode", opencode_active)):
+            for name, sensor in (("idle", idle_ms), ("audio", audio_playing)):
                 try:
                     setattr(self, name, sensor())
                 except Exception:  # noqa: BLE001
                     pass
+            try:
+                act = ACT.detect(self.hub)
+                self.activity = act.to_dict() if act else None
+                self.opencode = bool(act and act.agent == "opencode")
+            except Exception:  # noqa: BLE001
+                self.activity = None
             now = time.monotonic()
             if PROPS.exists() and now - getattr(self, "_mc_at", 0.0) > 60:
                 try:
@@ -882,77 +895,124 @@ class Clawd(Gtk.Window):
     # ---------- dibujo ----------
     @staticmethod
     def _rounded(cr, x, y, w, h, r) -> None:
+        r = min(r, w / 2, h / 2)
         cr.new_sub_path()
-        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0); cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
-        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
         cr.close_path()
 
-    def _bubble_frame(self, cr, bx, by, bw, bh, border=ORANGE) -> None:
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); self._rounded(cr, bx, by, bw, bh, 12); cr.fill_preserve()
-        cr.set_source_rgb(*border); cr.set_line_width(1.6); cr.stroke()
+    @staticmethod
+    def _ellipse(cr, cx, cy, rx, ry) -> None:
+        cr.save()
+        cr.translate(cx, cy)
+        cr.scale(rx, ry)
+        cr.arc(0, 0, 1, 0, 2 * math.pi)
+        cr.restore()
+
+    @staticmethod
+    def _font(cr, size: float, bold: bool = False, mono: bool = False) -> None:
+        family = "DejaVu Sans Mono" if mono else "Inter"
+        cr.select_font_face(family, cairo.FONT_SLANT_NORMAL,
+                            cairo.FONT_WEIGHT_BOLD if bold else cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(size)
+
+    def _bubble_frame(self, cr, bx, by, bw, bh, border=None) -> None:
+        border = border or BORDER
+        r = 14.0
         cx = W / 2
-        cr.move_to(cx - 9, by + bh); cr.line_to(cx + 2, by + bh + 16); cr.line_to(cx + 9, by + bh)
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); cr.fill_preserve(); cr.set_source_rgb(*border); cr.stroke()
+        cr.new_sub_path()
+        cr.arc(bx + bw - r, by + r, r, -math.pi / 2, 0)
+        cr.arc(bx + bw - r, by + bh - r, r, 0, math.pi / 2)
+        cr.line_to(cx + 9, by + bh)
+        cr.line_to(cx + 1, by + bh + 11)
+        cr.line_to(cx - 9, by + bh)
+        cr.arc(bx + r, by + bh - r, r, math.pi / 2, math.pi)
+        cr.arc(bx + r, by + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+        cr.set_source_rgba(*SURFACE, 0.97)
+        cr.fill_preserve()
+        cr.set_source_rgb(*border)
+        cr.set_line_width(1.0)
+        cr.stroke()
 
     def _draw_bubble(self, cr) -> None:
         self.buttons = []
         if self.hub.pending and self.mode != "thinking":
             self._draw_permission(cr, next(iter(self.hub.pending.values())))
             return
-        text = self.full_text[: self.shown] if self.mode != "thinking" else "· · ·"
-        cr.set_font_size(13)
-        lines = wrap(text, 42)
-        bw = min(W - 20, max(cr.text_extents(l).width for l in lines) + 26)
-        bh = len(lines) * 17 + 16; bx = (W - bw) / 2; by = 8.0
+        text = self.full_text[: self.shown] if self.mode != "thinking" else "pensando"
+        self._font(cr, 13.5)
+        lines = wrap(text, 46)
+        bw = min(W - 20, max(cr.text_extents(l).width for l in lines) + 32)
+        bh = len(lines) * 18 + 18
+        bx = (W - bw) / 2
+        by = 8.0
+        self._bubble_bottom = by + bh
         self._bubble_frame(cr, bx, by, bw, bh)
-        y = by + 12
+        y = by + 20
+        cr.set_source_rgb(*TEXT)
         for line in lines:
-            cr.set_source_rgb(*ORANGE); cr.move_to(bx + 13, y); cr.show_text(line); y += 17
+            cr.move_to(bx + 16, y)
+            cr.show_text(line)
+            y += 18
 
     def _draw_permission(self, cr, p: dict) -> None:
         """Burbuja con botones: aprobar sin volver a la terminal."""
         col = RISK_RGB.get(p["risk"], ORANGE)
         bw, bx, by = W - 20, 10.0, 6.0
-        cr.set_font_size(12.5)
-        detail = wrap(p["detail"] or p["tool"], 44)[:2]
-        bh = 30 + 16 * len(detail) + 18 + 34
+        self._font(cr, 11.5, mono=True)
+        detail = wrap(p["detail"] or p["tool"], 46)[:2]
+        bh = 34 + 15 * len(detail) + 18 + 34
+        self._bubble_bottom = by + bh
         self._bubble_frame(cr, bx, by, bw, bh, col)
-        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_source_rgb(*ORANGE); cr.move_to(bx + 12, by + 20)
-        cr.show_text(short(f"{p['project']} pide permiso · {p['tool']}", 40))
-        cr.select_font_face("DejaVu Sans Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(12); cr.set_source_rgb(0.93, 0.91, 0.88)
-        y = by + 38
+        self._font(cr, 12.5, bold=True)
+        cr.set_source_rgb(*TEXT)
+        cr.move_to(bx + 14, by + 22)
+        cr.show_text(short(f"{p['project']} pide permiso", 38))
+        self._font(cr, 11)
+        cr.set_source_rgb(*MUTED)
+        head_tool = short(p["tool"], 26)
+        ext = cr.text_extents(head_tool)
+        cr.move_to(bx + bw - 14 - ext.width, by + 22)
+        cr.show_text(head_tool)
+        self._font(cr, 11.5, mono=True)
+        cr.set_source_rgb(0.90, 0.87, 0.82)
+        y = by + 41
         for line in detail:
-            cr.move_to(bx + 12, y); cr.show_text(line); y += 16
-        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(11); cr.set_source_rgb(*col); cr.move_to(bx + 12, y)
+            cr.move_to(bx + 14, y)
+            cr.show_text(line)
+            y += 15
+        self._font(cr, 10.5)
+        cr.set_source_rgb(*col)
+        cr.move_to(bx + 14, y + 3)
         left = max(0, int(p.get("deadline", 0) - time.time()))
-        cr.show_text(short(f"riesgo {p['risk']}: {p['why']}", 40) + (f" · {left}s" if left else ""))
-        y += 10
+        cr.show_text(short(f"riesgo {p['risk']}: {p['why']}", 47) + (f" · {left}s" if left else ""))
+        y += 14
         specs = [("Permitir", "allow", ORANGE, True), ("Denegar", "deny", RISK_RGB["alto"], False),
-                 ("Terminal", "terminal", (0.64, 0.62, 0.57), False)]
+                 ("Terminal", "terminal", MUTED, False)]
         if p.get("suggestions"):
             specs.insert(1, ("Siempre", "always", ORANGE, False))
-        gap, x = 6, bx + 12
-        width = (bw - 24 - gap * (len(specs) - 1)) / len(specs)
+        gap, x = 6, bx + 14
+        width = (bw - 28 - gap * (len(specs) - 1)) / len(specs)
         for text, action, c, filled in specs:
-            self._rounded(cr, x, y, width, 24, 8)
+            self._rounded(cr, x, y, width, 25, 7)
             if filled:
-                cr.set_source_rgb(*c); cr.fill()
-                cr.set_source_rgb(0.10, 0.10, 0.10)
-            else:
-                cr.set_source_rgb(*c); cr.set_line_width(1.2); cr.stroke()
                 cr.set_source_rgb(*c)
-            cr.set_font_size(12)
+                cr.fill()
+                cr.set_source_rgb(*INK)
+            else:
+                cr.set_source_rgb(*c)
+                cr.set_line_width(1.0)
+                cr.stroke()
+                cr.set_source_rgb(*c)
+            self._font(cr, 11.5, bold=filled)
             ext = cr.text_extents(text)
-            cr.move_to(x + (width - ext.width) / 2 - ext.x_bearing, y + 16); cr.show_text(text)
-            self.buttons.append((x, y, width, 24, action))
+            cr.move_to(x + (width - ext.width) / 2 - ext.x_bearing, y + 16.5)
+            cr.show_text(text)
+            self.buttons.append((x, y, width, 25, action))
             x += width + gap
-
-    def _rect(self, cr, ox, oy, x, y, w, h, color) -> None:
-        cr.rectangle(ox + x * SCALE, oy + y * SCALE, w * SCALE, h * SCALE)
-        cr.set_source_rgb(*color); cr.fill()
 
     def _pose(self) -> str:
         mood = self.hub.mood()
@@ -968,95 +1028,301 @@ class Clawd(Gtk.Window):
             self.happy_until = max(self.happy_until, time.monotonic() + 0.2)
         if mood == "worried":
             return "worried"
+        if self.activity:
+            return "work"
         if self.idle > SLEEP_AFTER_MS:
             return "sleep"
         if self.audio:
             return "music"
-        if self.opencode:
-            return "work"
         return "idle"
+
+    @staticmethod
+    def _eye_arc(cr, cx: float, cy: float, rx: float, happy: bool) -> None:
+        cr.new_sub_path()
+        if happy:
+            cr.arc(cx, cy + 2, rx, math.pi, 2 * math.pi)
+        else:
+            cr.arc(cx, cy - 2, rx, 0, math.pi)
+        cr.set_source_rgb(*EYE)
+        cr.set_line_width(2.2)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.stroke()
 
     def _draw_clawd(self, cr, oy: float) -> None:
         pose = self._pose()
-        ox = (W - (SPRITE_MAXX - SPRITE_MINX) * SCALE) / 2 - SPRITE_MINX * SCALE
         sitting = pose in ("code", "work")
-        sit = 6 if sitting else 0
-        step = 1 if (self.frame // 6) % 2 == 0 else -1
         if pose == "alert" and self.frame % 26 == 0:
             self.bounce = 10
+        step = 1 if (self.frame // 8) % 2 == 0 else -1
+        bob = int(3 * math.sin(self.frame / 9))
+        breath = 0.6 * math.sin(self.frame / 11)
+        ox = (W - 100 * SCALE) / 2
 
-        leg_h = 7.5 if sitting else 15
-        for tag, lx in LEGS:
-            dy = 0 if sitting else (step * 2 if tag == "a" else -step * 2)
-            self._rect(cr, ox, oy + dy + sit, lx, 40, 7.8, leg_h, hexc(LEG_FILL))
-        self._rect(cr, ox, oy + sit, *TORSO[:4], hexc(TORSO[4]))
+        cr.save()
+        cr.translate(ox, oy + bob)
+        cr.scale(SCALE, SCALE)
+
+        # sombra
+        cr.set_source_rgba(0, 0, 0, 0.28)
+        self._ellipse(cr, 50, 90.5, 33, 4.2)
+        cr.fill()
+
+        # orejas / antenas redondeadas
+        for ex, rot in ((23, -0.28), (77, 0.28)):
+            cr.save()
+            cr.translate(ex, 13)
+            cr.rotate(rot)
+            self._rounded(cr, -5.5, -13, 11, 20, 5.5)
+            cr.set_source_rgb(*ORANGE_DARK)
+            cr.fill()
+            self._ellipse(cr, 0, -5, 2.6, 5.5)
+            cr.set_source_rgba(*ORANGE_LIGHT, 0.55)
+            cr.fill()
+            cr.restore()
+
+        # patas
+        legs = (22, 38, 54, 70) if not sitting else (21, 38, 55, 71)
+        for i, lx in enumerate(legs):
+            dy = 0
+            if pose in ("idle", "worried") and not sitting:
+                dy = step * (1.4 if i % 2 == 0 else -1.4)
+            top = 62 if not sitting else 68
+            self._rounded(cr, lx - 5, top + dy, 11, 22, 5.5)
+            cr.set_source_rgb(*ORANGE_DARK)
+            cr.fill()
+            self._ellipse(cr, lx, top + dy + 19.5, 3.4, 1.4)
+            cr.set_source_rgba(*ORANGE_LIGHT, 0.35)
+            cr.fill()
+
+        # brazos normales (detrás del cuerpo)
+        if not sitting and pose != "alert":
+            wave = 0.8 * math.sin(self.frame / 12)
+            for side in (-1, 1):
+                sx = 17 if side < 0 else 83
+                hx = 7 if side < 0 else 93
+                hy = 53 + wave * side
+                cr.set_source_rgb(*ORANGE_DARK)
+                cr.set_line_width(8.5)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.move_to(sx, 43)
+                cr.line_to(hx, hy)
+                cr.stroke()
+                cr.set_source_rgb(*ORANGE)
+                self._ellipse(cr, hx, hy, 5.6, 5.6)
+                cr.fill()
+
+        # cuerpo
+        body = lambda: self._rounded(cr, 13, 11, 74, 64 + breath * 0.4, 29)
+        body()
+        cr.set_source_rgb(*ORANGE)
+        cr.fill_preserve()
+        cr.save()
+        cr.clip()
+        cr.set_source_rgba(*ORANGE_DARK, 0.28)
+        cr.rectangle(13, 59, 74, 20)
+        cr.fill()
+        self._ellipse(cr, 38, 27, 22, 11)
+        cr.set_source_rgba(*ORANGE_LIGHT, 0.36)
+        cr.fill()
+        self._ellipse(cr, 50, 60, 21, 12)
+        cr.set_source_rgba(*ORANGE_LIGHT, 0.30)
+        cr.fill()
+        cr.restore()
+        cr.set_source_rgba(*ORANGE_DARK, 0.45)
+        cr.set_line_width(0.7)
+        body()
+        cr.stroke()
+
+        # mejillas
+        for bx in (22.5, 77.5):
+            self._ellipse(cr, bx, 49.5, 4.8, 2.6)
+            cr.set_source_rgba(0.98, 0.58, 0.45, 0.42)
+            cr.fill()
 
         # ojos
-        if pose == "sleep":
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
-        elif pose == "sad":
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 4, ew, 4, EYE_DARK)
-            self._rect(cr, ox, oy + sit, EYE_R[0] + 2, EYE_R[1] + 10, 3, 4, (0.49, 0.64, 0.85))
-        elif time.monotonic() < self.happy_until:
-            for ex, ey, ew, eh in EYES_H:
-                self._rect(cr, ox, oy + sit, ex, ey, ew, eh, EYE_DARK)
+        if pose in ("sleep", "happy"):
+            for cx in (36.5, 63.5):
+                self._eye_arc(cr, cx, 38, 5.8, happy=pose == "happy")
         elif self.blink:
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
+            cr.set_source_rgb(*EYE)
+            cr.set_line_width(2.4)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            for cx in (36.5, 63.5):
+                cr.move_to(cx - 5.6, 38)
+                cr.line_to(cx + 5.6, 38)
+                cr.stroke()
         else:
-            big = 2 if pose == "alert" else 0
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex - big / 2, ey - big / 2, ew + big, eh + big, EYE_DARK)
+            big = 0.8 if pose == "alert" else 0.0
+            for cx in (36.5, 63.5):
+                self._ellipse(cr, cx, 38, 7.2 + big, 9.2 + big)
+                cr.set_source_rgb(*EYE)
+                cr.fill()
+                cr.set_source_rgb(1, 1, 1)
+                self._ellipse(cr, cx - 2.4, 34.4, 2.3, 2.7)
+                cr.fill()
+                self._ellipse(cr, cx + 2.2, 41.2, 1.0, 1.2)
+                cr.set_source_rgba(1, 1, 1, 0.7)
+                cr.fill()
 
-        # brazos
-        if sitting:
-            tap = int(2 * math.sin(self.frame / 2))
-            self._rect(cr, ox, oy + sit, 61, 32 + tap, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, 78, 35 - tap, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
+        # cejas
+        cr.set_source_rgb(*EYE)
+        cr.set_line_width(1.7)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        if pose == "alert":
+            cr.move_to(29, 25.5); cr.line_to(42, 24); cr.stroke()
+            cr.move_to(58, 24); cr.line_to(71, 25.5); cr.stroke()
+        elif pose in ("worried", "sad"):
+            cr.move_to(29, 26.5); cr.line_to(42, 28.5); cr.stroke()
+            cr.move_to(58, 28.5); cr.line_to(71, 26.5); cr.stroke()
+        elif pose == "code" or pose == "work":
+            cr.set_source_rgba(*EYE, 0.55)
+            cr.move_to(30, 27.5); cr.line_to(42, 27.5); cr.stroke()
+            cr.move_to(58, 27.5); cr.line_to(70, 27.5); cr.stroke()
+
+        # boca
+        cr.set_source_rgb(*EYE)
+        cr.set_line_width(1.8)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        if pose == "happy":
+            self._ellipse(cr, 50, 55, 5.2, 4.0)
+            cr.set_source_rgb(*EYE); cr.fill()
+            self._ellipse(cr, 50, 57.6, 3.1, 1.4)
+            cr.set_source_rgb(*ORANGE_LIGHT); cr.fill()
+        elif pose in ("sad", "worried"):
+            cr.new_sub_path()
+            cr.arc(50, 58.5, 4.8, math.pi * 1.15, math.pi * 1.85)
+            cr.stroke()
         elif pose == "alert":
-            wave = int(3 * math.sin(self.frame / 3))
-            self._rect(cr, ox, oy + sit, ARM_L[0], ARM_L[1] - 8 + wave, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, ARM_R[0], ARM_R[1] - 8 - wave, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
+            self._ellipse(cr, 50, 54.5, 3.0, 3.8)
+            cr.fill()
+        elif pose in ("code", "work"):
+            cr.move_to(47, 54.5); cr.line_to(53, 54.5); cr.stroke()
+        elif pose == "sleep":
+            cr.new_sub_path()
+            cr.arc(50, 53.5, 2.8, 0.2 * math.pi, 0.8 * math.pi)
+            cr.stroke()
         else:
-            self._rect(cr, ox, oy + sit, *ARM_L, hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, *ARM_R, hexc(ARM_FILL))
+            cr.new_sub_path()
+            cr.arc(50, 51.5, 4.8, 0.18 * math.pi, 0.82 * math.pi)
+            cr.stroke()
 
-        if pose in ("code", "work"):
-            for sx, sy, sw, sh in SCREEN:
-                self._rect(cr, ox, oy + sit, sx, sy, sw, sh, hexc("#6E7987"))
-            for i, (tx, ty) in enumerate(SCREEN_TEXT):
-                if (self.frame // 3 + i) % 4:
-                    self._rect(cr, ox, oy + sit, tx, ty, 3, 3, hexc("#F2F2F2"))
-            self._rect(cr, ox, oy + sit, *KEYS_BASE[:4], hexc(KEYS_BASE[4]))
-            for i, (kx, ky) in enumerate(KEYS):
-                col = hexc("#F2F2F2") if (self.frame + i * 2) % 5 < 2 else hexc("#7C8CA0")
-                self._rect(cr, ox, oy + sit, kx, ky, 4, 2, col)
+        # portátil para programar o trabajar
+        if sitting:
+            self._rounded(cr, 24, 70, 52, 8, 3)
+            cr.set_source_rgb(0.20, 0.23, 0.27)
+            cr.fill()
+            self._rounded(cr, 29, 44, 42, 28, 3.5)
+            cr.set_source_rgb(0.12, 0.14, 0.17)
+            cr.fill_preserve()
+            cr.set_source_rgb(0.30, 0.34, 0.40)
+            cr.set_line_width(0.9)
+            cr.stroke()
+            self._rounded(cr, 31.5, 46.5, 37, 23, 2.5)
+            cr.set_source_rgb(0.18, 0.21, 0.25)
+            cr.fill()
+            cols = (ORANGE, (0.56, 0.73, 0.88), (0.62, 0.80, 0.67), (0.85, 0.80, 0.62))
+            widths = (14, 22, 11, 18, 9)
+            for i in range(5):
+                yy = 50 + i * 4
+                if i == 4:
+                    ln = 10
+                else:
+                    ln = widths[(i + self.frame // 8) % len(widths)]
+                self._rounded(cr, 35, yy, ln, 1.8, 0.9)
+                cr.set_source_rgb(*cols[i % len(cols)])
+                cr.fill()
+            if (self.frame // 14) % 2 == 0:
+                self._rounded(cr, 35 + 12.5, 66, 1.6, 2.0, 0.4)
+                cr.set_source_rgb(*TEXT)
+                cr.fill()
+            # manos tecleando sobre el portátil
+            tap = 0.8 * math.sin(self.frame / 3)
+            for side in (-1, 1):
+                sx = 18 if side < 0 else 82
+                hx = 33 if side < 0 else 67
+                hy = 73 + tap * side
+                cr.set_source_rgb(*ORANGE_DARK)
+                cr.set_line_width(8.0)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.move_to(sx, 45)
+                cr.line_to(hx, hy)
+                cr.stroke()
+                cr.set_source_rgb(*ORANGE)
+                self._ellipse(cr, hx, hy, 5.2, 5.2)
+                cr.fill()
+
+        # brazos levantados en alerta
+        if pose == "alert":
+            wave = int(2 * math.sin(self.frame / 3))
+            for side in (-1, 1):
+                sx = 17 if side < 0 else 83
+                hx = 5 if side < 0 else 95
+                hy = 20 + wave * side
+                cr.set_source_rgb(*ORANGE_DARK)
+                cr.set_line_width(8.5)
+                cr.set_line_cap(cairo.LINE_CAP_ROUND)
+                cr.move_to(sx, 40)
+                cr.line_to(hx, hy)
+                cr.stroke()
+                cr.set_source_rgb(*ORANGE)
+                self._ellipse(cr, hx, hy, 5.8, 5.8)
+                cr.fill()
+            if (self.frame // 6) % 2 == 0:
+                cr.set_source_rgb(*ORANGE)
+                self._ellipse(cr, 86, 13, 6.2, 6.2)
+                cr.fill()
+                self._font(cr, 8, bold=True)
+                cr.set_source_rgb(*INK)
+                cr.move_to(84.6, 16)
+                cr.show_text("!")
+
+        # auriculares
         if pose == "music":
-            for x, y, w, h, col in HEADPHONES:
-                self._rect(cr, ox, oy + sit, x, y, w, h, hexc(col))
-        if pose == "alert":   # signo de exclamación sobre la cabeza
-            blink_on = (self.frame // 6) % 2 == 0
-            if blink_on:
-                self._rect(cr, ox, oy + sit, 37, -22, 6, 11, ORANGE)
-                self._rect(cr, ox, oy + sit, 37, -8, 6, 5, ORANGE)
-        if pose == "worried":  # gota de sudor
-            self._rect(cr, ox, oy + sit, 66, -1, 4, 5, (0.49, 0.64, 0.85))
-            self._rect(cr, ox, oy + sit, 65, 2, 6, 5, (0.49, 0.64, 0.85))
+            cr.set_source_rgb(0.22, 0.24, 0.28)
+            cr.set_line_width(4.4)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.new_sub_path()
+            cr.arc(50, 42, 39, math.pi, 2 * math.pi)
+            cr.stroke()
+            for hx in (2, 87):
+                self._rounded(cr, hx, 30, 11, 21, 5)
+                cr.set_source_rgb(0.58, 0.76, 0.72)
+                cr.fill()
+                self._rounded(cr, hx + 3.5, 34, 4, 13, 2)
+                cr.set_source_rgb(0.40, 0.58, 0.55)
+                cr.fill()
+
+        # gota de sudor
+        if pose == "worried":
+            cr.set_source_rgb(0.56, 0.74, 0.90)
+            cr.new_sub_path()
+            cr.move_to(80, 20)
+            cr.curve_to(84, 26, 85, 29, 80, 29.5)
+            cr.curve_to(75, 29, 76, 26, 80, 20)
+            cr.fill()
+
+        # zzz
         if pose == "sleep":
-            cr.set_source_rgb(*ORANGE); cr.set_font_size(16)
-            zz = int(self.frame / 12) % 3 + 1
-            cr.move_to(ox + 70 * SCALE, oy + sit - 6 * SCALE - zz * 4)
-            cr.show_text("z" * zz)
+            self._font(cr, 6.2, bold=True)
+            zz = int(self.frame / 14) % 3 + 1
+            cr.set_source_rgba(*ORANGE_LIGHT, 0.9)
+            for i in range(zz):
+                cr.move_to(77 + i * 5, 18 - i * 7)
+                cr.show_text("z")
+            self._font(cr, 4.4, bold=True)
+            cr.move_to(74, 27)
+            cr.show_text("z")
+
+        cr.restore()
 
     def _on_draw(self, _w, cr) -> bool:
-        cr.set_source_rgba(0, 0, 0, 0); cr.set_operator(cairo.OPERATOR_SOURCE); cr.paint()
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.paint()
         cr.set_operator(cairo.OPERATOR_OVER)
-        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        self._font(cr, 13.5)
         self._draw_bubble(cr)
-        cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        oy = 175 + int(3 * math.sin(self.frame / 7)) - self.bounce
+        oy = 94 - self.bounce + max(0, min(20, int(getattr(self, "_bubble_bottom", 60)) - 60))
         self._draw_clawd(cr, oy)
         return False
 
@@ -1298,7 +1564,7 @@ class Clawd(Gtk.Window):
         text = row[0] if row else None
         if text and text != self.last_sync:
             self.last_sync = text
-            self._type("📣 " + clean(text))
+            self._type(clean(text))
         return True
 
     def shutdown(self) -> None:
