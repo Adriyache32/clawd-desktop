@@ -1,6 +1,6 @@
 ---
 name: commit-y-pr
-description: "Mensajes de commit y descripciones de pull request claros. Úsala cuando haya que hacer commit, abrir un PR o resumir cambios para el equipo."
+description: "Mensajes de commit y descripciones de pull request claros, con el porqué antes del qué. Aplica al hacer commit, abrir un PR o resumir cambios para el equipo."
 ---
 
 # Commits y pull requests

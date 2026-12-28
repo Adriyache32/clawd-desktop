@@ -15,7 +15,7 @@ Uso:
   clawd-bridge council "<pregunta>"         # varias IA opinan y una sintetiza
   clawd-bridge ext              # plugins, servidores MCP y skills instalados
   clawd-bridge ext pack <esencial|equipo|seguridad|web|super>
-  clawd-bridge super on|off     # modo Super poder
+  clawd-bridge super on|off     # modo Modo autónomo
 
 Reglas de oro: es rápido, solo usa la biblioteca estándar y NUNCA rompe Claude
 Code. Si la mascota no está abierta, los eventos se descartan en silencio y la

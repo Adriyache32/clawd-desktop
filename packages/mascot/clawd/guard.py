@@ -11,7 +11,7 @@ Niveles
 - estricto:   además bloquea todo lo riesgoso y pregunta por comandos que no
               reconoce como seguros.
 
-Super poder (se suma a cualquier nivel): aprueba solo lo que es claramente
+Modo autónomo (se suma a cualquier nivel): aprueba solo lo que es claramente
 seguro (lecturas, comandos de solo lectura, tests y ediciones dentro del
 proyecto) para que Claude no se detenga a preguntar por trivialidades.
 """
@@ -49,7 +49,7 @@ SECRET_CMD = re.compile(r"(cat|less|more|head|tail|bat|cp|scp|base64|xxd|strings
                         r"(\.env\b|id_rsa|id_ed25519|\.ssh/|\.aws/credentials|\.npmrc|\.netrc|\.kube/config)")
 EXFIL = re.compile(r"(curl|wget|nc|ncat)\b[^|;&]*(-d\s*@|--data(-binary)?\s*@|-T\s|--upload-file|-F\s*\S*=@)")
 
-# Comandos de solo lectura o de verificación que Super poder puede aprobar solo.
+# Comandos de solo lectura o de verificación que Modo autónomo puede aprobar solo.
 SAFE_CMD = re.compile(r"""^(
     git\s+(status|diff|log|show|branch(\s+(-a|-r|--list|-v+))*|rev-parse|remote(\s+-v)?|blame|ls-files|describe|tag(\s+-l)?|stash\s+list)\b
   | (ls|ll|la|pwd|tree|wc|file|stat|du|df|which|whereis|type|whoami|date|uname|env|printenv|echo|true)\b
@@ -134,6 +134,6 @@ def hook_output(decision: str | None, reason: str) -> dict | None:
     if not decision:
         return None
     prefix = {"deny": "Bloqueado por el Guardián de Clawd", "ask": "El Guardián de Clawd pide confirmación",
-              "allow": "Aprobado por Super poder de Clawd"}[decision]
+              "allow": "Aprobado por Modo autónomo de Clawd"}[decision]
     return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": decision,
                                    "permissionDecisionReason": f"{prefix}: {reason}."}}

@@ -60,7 +60,7 @@ class MorePages:
     # ================================================================ bienvenida
     def _build_welcome(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Bienvenida", "Clawd se configura sola. Un clic y queda lista para trabajar con Claude Code.")
+        page = self._page("Bienvenida", "Clawd se configura con un comando y queda lista para trabajar con Claude Code.")
         hero = W.card("attention", spacing=12)
         hero.pack_start(W.label("Deja todo listo en un clic", "h1"), False, False, 0)
         hero.pack_start(W.label("Conecto Claude Code, activo el Guardián, elijo el mejor modelo gratis para tu equipo "
@@ -196,7 +196,7 @@ class MorePages:
     # ================================================================ consejo
     def _build_council(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Consejo", "Varias IA responden por separado y una presidenta sintetiza en qué coinciden, "
+        page = self._page("Consejo", "Varias IA responden por separado y una síntesis sintetiza en qué coinciden, "
                                      "en qué difieren y con cuánta confianza. Usa modelos gratis: no gasta tu límite.")
         form = W.card(spacing=10)
         self.council_q = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, accepts_tab=False)
@@ -273,7 +273,7 @@ class MorePages:
             grid.pack_start(c, True, True, 0)
             cols.append((st, body))
         self.council_syn = W.card("attention", spacing=8)
-        self.council_syn.pack_start(W.label("La presidenta espera las opiniones…", "muted"), False, False, 0)
+        self.council_syn.pack_start(W.label("La síntesis espera las opiniones…", "muted"), False, False, 0)
         self.council_out.pack_start(self.council_syn, False, False, 0)
         self.council_out.pack_start(W.label("OPINIONES INDEPENDIENTES", "h2"), False, False, 0)
         self.council_out.pack_start(grid, False, False, 0)
@@ -316,7 +316,7 @@ class MorePages:
         cls = "done" if conf.startswith("alta") else "waiting" if conf.startswith("media") else "error"
         if conf:
             head.pack_start(W.pill("confianza " + conf.split()[0].strip(".,"), cls), False, False, 0)
-        head.pack_end(W.label(f"{out['seconds']} s · presidenta {P.label(out.get('chair'))}", "small", "muted"),
+        head.pack_end(W.label(f"{out['seconds']} s · síntesis {P.label(out.get('chair'))}", "small", "muted"),
                       False, False, 0)
         box.pack_start(head, False, False, 0)
         box.pack_start(W.label(sec["RESPUESTA"] or out["synthesis"], wrap=True, selectable=True), False, False, 0)
@@ -334,7 +334,7 @@ class MorePages:
     # ================================================================ modelos
     def _build_models(self) -> Gtk.Box:
         W = _w()
-        page = self._page("Modelos", "El cerebro del chat de Clawd y del Consejo. Clawd elige sola el mejor disponible; "
+        page = self._page("Modelos", "El cerebro del chat de Clawd y del Consejo. Clawd elige el proveedor disponible de mayor calidad; "
                                      "tú solo pegas una clave gratis si quieres respuestas mejores.")
         self.brain_card = W.card("attention", spacing=6)
         page.pack_start(self.brain_card, False, False, 0)
@@ -706,7 +706,7 @@ class MorePages:
         page.pack_start(lv, False, False, 0)
 
         sp = W.card("attention", spacing=8)
-        self._switch(sp, "super_power", "Modo Super poder",
+        self._switch(sp, "super_power", "Modo autónomo",
                      "Claude deja de preguntarte por lo trivial: el Guardián aprueba lecturas, tests y ediciones dentro "
                      "del proyecto, y bloquea lo peligroso. Las tareas del agente usan modo automático y Consejo.",
                      False, on_change=self._toggle_super)

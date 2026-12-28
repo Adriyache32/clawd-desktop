@@ -22,7 +22,7 @@ Arreglos para Wayland y para la línea de comandos.
 
 ## 5.0.0
 
-Clawd se configura sola y suma seguridad, varios cerebros y extensiones.
+Clawd se configura con un comando y suma seguridad, varios cerebros y extensiones.
 
 - Instalación en una línea (`get.sh`) y un solo paso: `install.sh` pregunta una vez (o ninguna con `--yes`) y ejecuta `clawd setup --auto --plugins`.
 - Bienvenida con estado del equipo y Tutorial de 8 pasos que se prueban en vivo.

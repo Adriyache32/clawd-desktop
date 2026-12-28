@@ -326,7 +326,7 @@ class Hub:
         self.guard_log.append({"ts": now, "decision": decision, "tool": tool, "detail": detail,
                                "reason": reason, "project": s.project})
         if decision == "allow":
-            return []      # Super poder: silencioso, solo cuenta
+            return []      # Modo autónomo: silencioso, solo cuenta
         icon = "🛡" if decision == "deny" else "?"
         self._log(s, icon, f"Guardián {'bloqueó' if decision == 'deny' else 'pidió confirmar'} {tool} {detail}: {reason}",
                   now, "crit" if decision == "deny" else "warn")

@@ -1,6 +1,6 @@
 ---
 name: revision-de-codigo
-description: "Revisión de código como un senior antes de un commit o PR. Úsala cuando pidan revisar cambios, un diff, una rama o un PR, o antes de dar una tarea por terminada."
+description: "Revisión de código con criterio de senior: alcance, correctitud, riesgos y pruebas. Aplica antes de un commit o un PR, al revisar un diff o una rama, o antes de dar una tarea por terminada."
 ---
 
 # Revisión de código

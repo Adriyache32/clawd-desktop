@@ -37,7 +37,7 @@ TUTORIAL = [
      "En Agente escribes qué hacer: Claude trabaja en segundo plano, en una rama aparte y con tope de gasto.",
      "Crear tarea", "page:agent"),
     ("council", "Pide una segunda opinión",
-     "El Consejo hace que varias IA opinen por separado y una presidenta sintetiza: ideal para decisiones de diseño.",
+     "El Consejo hace que varias IA opinen por separado y una síntesis sintetiza: ideal para decisiones de diseño.",
      "Abrir Consejo", "page:council"),
     ("extensions", "Dale superpoderes a Claude",
      "Instala plugins, servidores MCP y skills con un clic. El paquete Esencial es un buen comienzo.",
@@ -122,7 +122,7 @@ def autosetup(cfg: dict, plugins: bool = False, progress=None) -> list[tuple[boo
         steps.append((False, "Claude Code no está instalado; lo conecto cuando lo instales (clawd install)"))
     cfg.setdefault("guard_level", "vigilante")
     steps.append((True, "Guardián en modo vigilante"))
-    say("Eligiendo el mejor modelo…")
+    say("Eligiendo el modelo…")
     brain = choose_brain(cfg.get("prefer_local", True))
     if brain:
         cfg["brain"] = brain
@@ -143,7 +143,7 @@ def autosetup(cfg: dict, plugins: bool = False, progress=None) -> list[tuple[boo
 
 
 def apply_super(cfg: dict, on: bool) -> list[str]:
-    """Modo Super poder: menos interrupciones, más ayuda. Todo reversible."""
+    """Modo autónomo: menos interrupciones, más ayuda. Todo reversible."""
     cfg["super_power"] = on
     if on:
         cfg["_before_super"] = {k: cfg.get(k) for k in ("default_mode", "council_tasks", "guard_level")}
@@ -160,4 +160,4 @@ def apply_super(cfg: dict, on: bool) -> list[str]:
             cfg.pop(k, None)
         else:
             cfg[k] = v
-    return ["Super poder apagado: Claude vuelve a preguntarte como antes"]
+    return ["Modo autónomo apagado: Claude vuelve a preguntarte como antes"]

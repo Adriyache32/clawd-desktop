@@ -6,7 +6,7 @@
 curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
 ```
 
-Un comando, una pregunta, y queda todo configurado: Claude Code conectado, Guardián activo, el mejor modelo gratis para tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos.
+Un comando, una pregunta, y queda todo configurado: Claude Code conectado, Guardián activo, un modelo gratuito adecuado a tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos.
 
 ![Centro de mando](docs/screenshots/panel-overview.png)
 
@@ -27,9 +27,9 @@ Quien usa Claude Code todo el día conoce estos dolores:
 | Quieres delegar una tarea y seguir con lo tuyo | **Agente**: `claude -p` en segundo plano, en una rama `clawd/...`, con tope de gasto y modos plan / editar / automático |
 | Se te acabó el límite y la tarea queda a medias | Cola **"cuando se reinicie el límite"**: la tarea parte sola al reinicio |
 | Modo automático y miedo a un `rm -rf ~` | **Guardián**: hook PreToolUse que bloquea lo catastrófico y pregunta por lo riesgoso, aunque Claude esté en `auto` o `bypassPermissions` |
-| Una sola IA puede equivocarse en decisiones grandes | **Consejo**: varios modelos opinan por separado y una presidenta sintetiza en qué coinciden y en qué no |
-| Configurar MCP, plugins y skills es tedioso | **Extensiones**: paquetes con un clic (Esencial, Equipo, Seguridad, Web, Super poder) y 7 skills en español |
-| No quieres pagar otra API | **Modelos**: 11 proveedores gratuitos o locales; Clawd elige el mejor y cae al siguiente si uno falla |
+| Una sola IA puede equivocarse en decisiones grandes | **Consejo**: varios modelos opinan por separado y una síntesis sintetiza en qué coinciden y en qué no |
+| Configurar MCP, plugins y skills es tedioso | **Extensiones**: paquetes con un clic (Esencial, Equipo, Seguridad, Web, Modo autónomo) y 7 skills en español |
+| No quieres pagar otra API | **Modelos**: 11 proveedores gratuitos o locales; Clawd elige por calidad disponible y pasa al siguiente si uno falla |
 
 ## Capturas
 
@@ -42,7 +42,7 @@ Antes y después: v3 (mascota con chat), v4 (Centro de mando) y v5 (un clic, Gua
 | ![Bienvenida](docs/screenshots/panel-welcome.png) | ![Tutorial](docs/screenshots/panel-tutorial.png) |
 | Configuración en un clic con el estado de tu equipo | Tutorial de 8 pasos, cada uno se prueba en vivo |
 | ![Consejo](docs/screenshots/panel-council.png) | ![Guardián](docs/screenshots/panel-guard.png) |
-| Varias IA opinan y una presidenta sintetiza | Niveles de protección y bloqueos recientes |
+| Varias IA opinan y una síntesis sintetiza | Niveles de protección y bloqueos recientes |
 | ![Modelos](docs/screenshots/panel-models.png) | ![Extensiones](docs/screenshots/panel-extensions.png) |
 | Modelos recomendados para tu equipo, gratis | Plugins, MCP y skills por paquetes |
 | ![Permiso](docs/screenshots/pet-permission.png) | ![Sesiones](docs/screenshots/panel-sessions.png) |
@@ -64,7 +64,7 @@ El instalador hace todo solo:
 
 1. Instala las dependencias (GTK 3, PyGObject, pycairo) con `pacman`, `apt` o `dnf`.
 2. Copia Clawd a `~/.local/share/clawd/app`, crea el comando `clawd` y copia las skills.
-3. Ejecuta `clawd setup --auto --plugins`: conecta Claude Code (respaldando `settings.json`), activa el Guardián en nivel vigilante, elige el mejor modelo disponible e instala las skills y los plugins Esenciales.
+3. Ejecuta `clawd setup --auto --plugins`: conecta Claude Code (respaldando `settings.json`), activa el Guardián en nivel vigilante, elige un modelo disponible según la RAM e instala las skills y los plugins Esenciales.
 4. Deja Clawd como servicio de usuario con arranque automático (o la inicia en segundo plano si no hay systemd).
 5. Al abrirla por primera vez aparece la Bienvenida y luego el Tutorial.
 
@@ -82,7 +82,7 @@ clawd models                # modelos recomendados para tu equipo
 clawd key groq gsk_...      # guarda una clave gratis (archivo 0600)
 clawd consejo "¿SQLite o Postgres?"
 clawd ext pack esencial     # instala un paquete de plugins
-clawd super on              # modo super poder (reversible con off)
+clawd super on              # modo autónomo (reversible con off)
 ```
 
 Reinicia tus sesiones de Claude Code después de conectar.
@@ -110,7 +110,7 @@ Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nue
 | Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
 | Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
 | Consejo | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
-| Guardián | Nivel de protección, modo super poder, probador de comandos y bloqueos recientes |
+| Guardián | Nivel de protección, modo autónomo, probador de comandos y bloqueos recientes |
 | Extensiones | Paquetes de plugins, catálogo, servidores MCP y skills |
 | Modelos | Cerebro actual, recomendados para tu RAM y claves, proveedores gratuitos |
 | Actividad | Línea de tiempo de herramientas, errores, permisos y compactaciones |
@@ -137,11 +137,11 @@ Un hook `PreToolUse` que responde en unos 60 ms y funciona aunque Claude esté e
 | Vigilante (por defecto) | Lo catastrófico (`rm -rf ~`, `mkfs`, `dd` a un disco, fork bombs, `push --force` a main) | Lo riesgoso: `sudo`, `curl \| sh`, leer `.env` o claves, `git reset --hard`... |
 | Estricto | Lo catastrófico y lo riesgoso | Cualquier comando que no reconozca como seguro |
 
-El **modo super poder** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión del Consejo, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
+El **modo autónomo** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión del Consejo, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
 
 ## Consejo
 
-Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de proveedores distintos, cada uno responde sin ver a los demás y una presidenta escribe la síntesis con coincidencias, diferencias y nivel de confianza. Úsalo desde el panel, con `consejo: <pregunta>` en el chat o con `clawd consejo`.
+Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de proveedores distintos, cada uno responde sin ver a los demás y una síntesis las reúne con coincidencias, diferencias y nivel de confianza. Úsalo desde el panel, con `consejo: <pregunta>` en el chat o con `clawd consejo`.
 
 ## Extensiones
 
@@ -151,7 +151,7 @@ Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de prove
 | Equipo | feature-dev, pr-review-toolkit, github |
 | Seguridad | security-guidance |
 | Web | playwright, frontend-design |
-| Super poder | lo recomendado de todos |
+| Modo autónomo | lo recomendado de todos |
 
 Además, servidores MCP con un clic y 7 skills en español: revisión de código, tests primero, commit y PR, auditoría de seguridad, explicar código, depurar un bug y traspaso de sesión.
 
@@ -185,8 +185,8 @@ Escribe en la barra bajo Clawd:
 | `abre youtube`, `abre la terminal`, `busca <tema>` | Abre apps o busca en el navegador |
 | `sube el volumen`, `captura`, `bloquea`, `calla`, `habla` | Atajos del sistema |
 | `consejo: <pregunta>` | Convoca al Consejo |
-| `modelos`, `guardián`, `extensiones`, `tutorial`, `super poder` | Abre esa sección o alterna el modo |
-| Cualquier pregunta | Responde el mejor modelo disponible |
+| `modelos`, `guardián`, `extensiones`, `tutorial`, `modo autónomo` | Abre esa sección o alterna el modo |
+| Cualquier pregunta | Responde el modelo disponible de mayor calidad |
 
 ## Modelos
 
@@ -255,7 +255,7 @@ Medido con `ps -o rss` en reposo y con el pico que reporta systemd (`Memory peak
 
 | Motor | Peso | Calidad | Cómo activarlo |
 |---|---|---|---|
-| ElevenLabs | nube | la mejor | clave en `~/.config/clawd/eleven.key` o `MASCOT_ELEVEN_KEY` |
+| ElevenLabs | nube | calidad alta | clave en `~/.config/clawd/eleven.key` o `MASCOT_ELEVEN_KEY` |
 | **ElevenLabs gratis** ([`free-elevenlabs`](https://github.com/free-elevenlabs/free-elevenlabs)) | 0 (router local) | natural, sin clave | `uv tool install git+https://github.com/free-elevenlabs/free-elevenlabs` y `free-elevenlabs serve` |
 | Piper | ~180 MB | natural, offline | `MASCOT_TTS=piper` |
 | espeak-ng | ya instalado | robótica | respaldo automático |
@@ -278,7 +278,7 @@ export AZURE_SPEECH_KEY=...    # +500 k caracteres neuronales/mes
 - Voz por defecto: `es-MX-DaliaNeural` (`MASCOT_FREE_VOICE` para cambiarla; también acepta alias tipo `alloy` o `kokoro:af_heart`).
 - Con `MASCOT_TTS=free` Clawd arranca el servidor sola si el binario está instalado.
 - `MASCOT_FREE_AUTOSTART=1` hace lo mismo en modo `auto`.
-- Si el servidor no responde, cae a Piper y luego a espeak-ng sin que se note.
+- Si el servidor no responde, cae a Piper y luego a espeak-ng sin interrumpir.
 - Nota de derechos: Edge-TTS es un endpoint no oficial y su uso comercial es dudoso; Kokoro y Piper son libres. El router etiqueta cada respuesta.
 
 ## Configuración
@@ -322,4 +322,7 @@ Los issues y pull requests son bienvenidos. Ver [CONTRIBUTORS.md](CONTRIBUTORS.m
 
 ## Licencia
 
-[MIT](LICENSE).
+Código bajo [MIT](LICENSE).
+
+El personaje Clawd es de Anthropic y esta licencia no lo cubre: es un homenaje
+no oficial, sin afiliación ni respaldo. Condiciones completas en [NOTICE](NOTICE).

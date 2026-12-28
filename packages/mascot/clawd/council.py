@@ -1,4 +1,4 @@
-"""Modo Consejo: varias IA opinan por separado y una presidenta sintetiza.
+"""Modo consejo: varias IA opinan por separado y una síntesis las une.
 
 Sirve para decisiones donde una sola respuesta no basta: elegir una
 arquitectura, revisar un plan antes de que Claude toque el código o pedir una
@@ -7,7 +7,7 @@ límite de Claude); puedes sumar a Claude como miembro o presidente.
 
 Flujo
 1. Cada miembro responde en paralelo, sin ver a los demás.
-2. La presidenta recibe las respuestas anonimizadas (Opinión A, B, C...) y
+2. El modelo de síntesis recibe las respuestas anonimizadas (Opinión A, B, C...) y
    escribe: respuesta final, en qué coinciden, en qué difieren y confianza.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from . import providers as P
 
 MEMBER_PROMPT = ("Eres miembro de un consejo de expertos en software. Responde en español, directo y con "
                  "argumentos concretos. Si algo es incierto, dilo. Máximo 220 palabras.")
-CHAIR_PROMPT = ("Eres la presidenta de un consejo de expertos. Recibes opiniones independientes y anónimas. "
+CHAIR_PROMPT = ("Sintetizas las opiniones de un panel de expertos. Recibes opiniones independientes y anónimas. "
                 "Escribe en español, con este formato exacto:\n"
                 "RESPUESTA: la mejor respuesta, combinando lo correcto de cada opinión.\n"
                 "COINCIDEN: puntos en que coinciden (viñetas cortas).\n"
@@ -108,7 +108,7 @@ def ask(question: str, members: list[dict] | None = None, chair: dict | None = N
     except P.ProviderError as exc:
         synthesis, used = "", None
         return {"question": question, "members": results, "synthesis": "", "chair": None,
-                "seconds": round(time.time() - t0, 1), "error": f"La presidenta no respondió: {exc}"}
+                "seconds": round(time.time() - t0, 1), "error": f"La síntesis no respondió: {exc}"}
     out = {"question": question, "members": results, "synthesis": synthesis, "chair": used,
            "seconds": round(time.time() - t0, 1)}
     progress("done", out)

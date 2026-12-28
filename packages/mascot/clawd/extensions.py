@@ -73,7 +73,7 @@ PACKS = {
     "equipo": ("Equipo", ["feature-dev", "pr-review-toolkit", "github"]),
     "seguridad": ("Seguridad", ["security-guidance"]),
     "web": ("Web", ["playwright", "frontend-design"]),
-    "super": ("Super poder", ["superpowers", "context7", "feature-dev", "pr-review-toolkit", "security-guidance",
+    "super": ("Modo autónomo", ["superpowers", "context7", "feature-dev", "pr-review-toolkit", "security-guidance",
                               "claude-md-management"]),
 }
 

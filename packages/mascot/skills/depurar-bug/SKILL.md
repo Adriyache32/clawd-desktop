@@ -1,6 +1,6 @@
 ---
 name: depurar-bug
-description: "Depuración sistemática de errores. Úsala cuando algo falla, un test no pasa, hay un stack trace o el comportamiento no es el esperado. Evita bucles de intentar arreglos al azar."
+description: "Depuración sistemática: reproducir, aislar, arreglar y verificar, sin intentos al azar. Aplica cuando algo falla, un test no pasa, hay un stack trace o el comportamiento no es el esperado."
 ---
 
 # Depurar un bug

@@ -1,6 +1,6 @@
 ---
 name: explicar-codigo
-description: "Explica código en español claro para alguien que llega nuevo al proyecto. Úsala cuando pregunten cómo funciona algo, pidan onboarding o documentación de una parte del sistema."
+description: "Explicación de código en español claro para alguien nuevo en el proyecto, del para qué hacia el cómo. Aplica al preguntar cómo funciona algo, en un onboarding o al documentar una parte del sistema."
 ---
 
 # Explicar código
