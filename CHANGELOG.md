@@ -6,9 +6,9 @@ La mascota vigila a los tres agentes: trabajo activo detectado y visible.
 
 - Nuevo módulo `clawd/activity.py`: detecta trabajo activo en Claude Code (hooks y archivos de `~/.claude/projects`), OpenCode (base local, solo lectura) y Codex (sesiones de `~/.codex`), con procesos de un solo disparo (`claude -p`, `opencode run`) como respaldo. Si falta un archivo, una tabla o cambia el formato, degrada y no rompe la mascota.
 - Compatibilidad con OpenCode v2: lee `session_v2` (título y carpeta reales, sesiones archivadas fuera) y deja la tabla `message` de v1, que queda congelada tras la migración, como respaldo; gana la marca más reciente.
-- Mascota y burbuja sobre la paleta unificada (la misma base que el panel y el instalador web); ojos y cejas redibujados. Cuando hay trabajo activo, la burbuja dice «Claude Code / OpenCode / Codex trabaja en <proyecto>».
+- La mascota conserva el diseño de la línea 6.3; con trabajo activo adopta la pose de trabajo y la burbuja dice «Claude Code / OpenCode / Codex trabaja en <proyecto>».
 - Centro de mando: tarjeta de actividad arriba del Resumen con agente, proyecto y detalle; se refresca sola y sin parpadeo.
-- Copy visible: «cerebro» pasa a «modelo» en la bienvenida, el tutorial y la página Modelos.
+- Copy visible: «cerebro» pasa a «modelo» en la bienvenida, el tutorial, la página Modelos y el chat de la mascota; fuera «📣» de los avisos.
 - 14 tests nuevos (`tests/test_activity.py`, sin GTK, incluido el esquema v2 de OpenCode); suite: 154.
 
 ## 6.3.5
