@@ -1,5 +1,4 @@
-# Ollama Desktop Pet (Clawd)
-> Antes se llamaba **clawd-desktop**. Los enlaces antiguos de GitHub redirigen aquí; si tienes un clon local, actualízalo con `git remote set-url origin <nueva URL>`.
+# Clawd Desktop
 
 > Clawd es un personaje de Anthropic. Este proyecto es un homenaje no oficial y no está afiliado ni respaldado por Anthropic.
 
@@ -90,7 +89,7 @@ Te avisa en la burbuja cuando entra en modo ahorro, así nunca te sorprende.
 ## Instalación (todo, paso a paso)
 
 ```bash
-git clone https://github.com/Adriyache32/ollama-desktop-pet
+git clone https://github.com/Adriyache32/clawd-desktop
 cd clawd-desktop/packages/suite
 ./install.sh
 ```

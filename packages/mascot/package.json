@@ -9,7 +9,7 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Adriyache32/ollama-desktop-pet.git",
+    "url": "git+https://github.com/Adriyache32/clawd-desktop.git",
     "directory": "packages/mascot"
   },
   "publishConfig": {
