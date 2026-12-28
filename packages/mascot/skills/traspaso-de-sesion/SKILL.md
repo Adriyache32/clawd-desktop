@@ -1,6 +1,6 @@
 ---
 name: traspaso-de-sesion
-description: "Notas de traspaso para continuar el trabajo en otra sesión sin perder contexto. Úsala cuando el contexto esté por llenarse, antes de compactar, al cerrar el día o cuando pidan un resumen para retomar."
+description: "Notas de traspaso para retomar el trabajo en otra sesión sin perder contexto. Aplica cuando el contexto está por llenarse, antes de compactar, al cerrar el día o al pedir un resumen."
 ---
 
 # Traspaso de sesión

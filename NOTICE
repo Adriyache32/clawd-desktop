@@ -1,0 +1,39 @@
+Clawd Desktop
+=============
+
+Copyright (c) 2026 Clawd Desktop contributors
+Licencia del código: MIT (ver LICENSE)
+
+1. Personaje y marca
+--------------------
+"Clawd" es un personaje de Anthropic. Este proyecto es un homenaje no oficial,
+hecho por la comunidad, y no está afiliado, patrocinado ni respaldado por
+Anthropic.
+
+La licencia MIT de este repositorio cubre el código fuente. No concede ningún
+derecho sobre el personaje, su nombre, su arte ni las marcas de Anthropic.
+Si redistribuyes o empaquetas este software, no uses logotipos de Anthropic ni
+sugieras afiliación.
+
+El sprite de la mascota es una reconstrucción propia en cairo, con fines de
+homenaje. No se distribuye arte original de Anthropic.
+
+2. Dependencias y servicios de terceros
+---------------------------------------
+Este proyecto no incluye código de terceros. Se comunica con ellos por red o
+por procesos externos:
+
+- Ollama (MIT) y los modelos que descargues, con la licencia de cada modelo.
+- free-elevenlabs (Apache-2.0), router de voz consultado por HTTP.
+  https://github.com/free-elevenlabs/free-elevenlabs
+- Edge-TTS, endpoint no oficial de Microsoft, sin garantías y con derechos
+  comerciales poco claros. Se usa solo como opción de voz local.
+- Kokoro (Apache-2.0) y Piper (licencia por voz, mayormente CC0).
+- Claude Code, Codex y OpenCode son productos de sus respectivos dueños.
+  Clawd solo lee su configuración y sus eventos locales.
+
+3. Proyectos relacionados
+-------------------------
+Clawd on Desk y otros proyectos de mascotas para agentes están bajo AGPL-3.0.
+Este repositorio es una implementación independiente: no contiene código suyo.
+Las ideas de interacción son libres; el código no.

@@ -1,6 +1,6 @@
 ---
 name: tests-primero
-description: "Desarrollo guiado por tests. Úsala al implementar una función nueva, corregir un bug o cuando pidan agregar tests."
+description: "Desarrollo guiado por tests con el framework que ya usa el proyecto. Aplica al implementar una función nueva, corregir un bug o cuando pidan agregar pruebas."
 ---
 
 # Tests primero

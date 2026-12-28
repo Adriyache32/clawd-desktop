@@ -1324,12 +1324,13 @@ if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in ("-h", "--help", "help"):
         print(__doc__)
         print("Comandos: install, uninstall, status, demo, setup, models, recommend, key,")
-        print("          council|consejo, ext, super, guard, hook, statusline")
+        print("          council|consejo, ext, super, connect, disconnect, doctor,")
+        print("          guard, hook, statusline")
         print("Sin argumentos abre la mascota; --panel abre el Centro de mando.")
         raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "guard", "install", "uninstall", "status", "demo",
                                              "setup", "models", "recommend", "key", "council", "consejo", "ext",
-                                             "super"):
+                                             "super", "connect", "disconnect", "doctor"):
         raise SystemExit(bridge.main(sys.argv[1:]))   # atajo: claude-mascot.py install
     if "--panel" in sys.argv:
         from clawd import ipc

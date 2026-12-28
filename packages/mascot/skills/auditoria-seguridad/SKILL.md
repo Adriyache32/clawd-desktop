@@ -1,6 +1,6 @@
 ---
 name: auditoria-seguridad
-description: "Auditoría de seguridad de un proyecto o de un cambio. Úsala cuando pidan revisar seguridad, antes de publicar, o al tocar autenticación, pagos, archivos subidos o datos personales."
+description: "Auditoría de seguridad de un proyecto o de un cambio, con severidad, archivo, línea y forma de explotarlo. Aplica al revisar seguridad, antes de publicar o al tocar autenticación, pagos, archivos subidos o datos personales."
 ---
 
 # Auditoría de seguridad
