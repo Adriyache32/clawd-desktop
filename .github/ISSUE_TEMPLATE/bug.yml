@@ -1,0 +1,46 @@
+name: Error
+description: Algo no funciona como debería
+labels: ["bug"]
+body:
+  - type: textarea
+    id: que-pasa
+    attributes:
+      label: Qué pasa
+      description: El comportamiento que ves, sin interpretarlo.
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: Qué esperabas
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo
+      placeholder: |
+        1. clawd connect
+        2. Escribo "hola" en la mascota
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión
+      description: Salida de `clawd --version` o el tag del release.
+    validations:
+      required: true
+  - type: input
+    id: entorno
+    attributes:
+      label: Entorno
+      description: Distro, escritorio, X11 o Wayland, versión de Python y de GTK.
+    validations:
+      required: true
+  - type: textarea
+    id: salida
+    attributes:
+      label: Salida o traza
+      render: shell

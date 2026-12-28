@@ -1,0 +1,26 @@
+name: Soporte para un agente
+description: Conectar Clawd a otro agente de programación
+labels: ["integration"]
+body:
+  - type: input
+    id: agente
+    attributes:
+      label: Agente y versión
+    validations:
+      required: true
+  - type: dropdown
+    id: fuente
+    attributes:
+      label: Qué expone
+      options:
+        - Hooks o eventos oficiales
+        - Archivos de sesión en disco
+        - API o socket local
+        - Solo notificaciones del sistema
+    validations:
+      required: true
+  - type: textarea
+    id: rutas
+    attributes:
+      label: Rutas y formato
+      description: Dónde guarda su configuración y sus sesiones, y con qué formato.

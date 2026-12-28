@@ -1,0 +1,22 @@
+name: Propuesta
+description: Una función nueva o un cambio de comportamiento
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Qué problema resuelve
+      description: Descríbelo desde quien lo sufre, no desde la solución.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Qué propones
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas y coste
+      description: Qué se puede hacer hoy, y qué cuesta esto en RAM, dependencias o mantenimiento.
