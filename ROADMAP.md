@@ -12,7 +12,7 @@ describir en una frase.
 | Versión | Estado | Qué añade |
 |---|---|---|
 | 6.0.0 | publicado | `clawd connect` y `clawd doctor` para Claude Code, OpenCode y Codex; NOTICE; copy sin relleno |
-| 6.1.0 | en curso | Extensiones en el agente conectado |
+| 6.1.0 | publicado | Extensiones en el agente conectado |
 | 6.2.0 | pendiente | Modelo local para programar |
 | 6.3.0 | pendiente | Documentación y salida |
 

@@ -1,5 +1,16 @@
 # Cambios
 
+## 6.1.0
+
+Extensiones en el agente que uses.
+
+- `clawd ext list [agente]`: plugins, MCP y skills de Claude Code, OpenCode y Codex, con origen y estado del hash.
+- `clawd ext add|rm mcp <nombre> [agente]`: escribe en OpenCode (`mcp.servers`) o Codex (`config.toml`) con respaldo `.bak-*` y se revierte con `rm`.
+- `clawd ext add|rm skill <nombre> [agente]`: copia las skills de Clawd a la carpeta del agente; nunca pisa una skill propia.
+- Instalación verificable: cada skill instalada guarda origen y SHA-256 en `.clawd`; `verify_skill` detecta cambios.
+- Manifiesto `clawd-plugin.json`: solo datos (poses permitidas, comandos `clawd ...`, panel); rechaza claves de código ejecutable.
+- 18 tests nuevos.
+
 ## 6.0.0
 
 Tres agentes, un solo comando, y el relleno fuera.
