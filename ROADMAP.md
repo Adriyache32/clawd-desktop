@@ -15,6 +15,7 @@ describir en una frase.
 | 6.1.0 | publicado | Extensiones en el agente conectado |
 | 6.2.0 | publicado | Modelo local para programar |
 | 6.3.0 | publicado | Documentación y salida |
+| 6.3.5 | en revisión | Cambios menores: `clawd --version`, copy visible, regla de versiones e instalador web rediseñado |
 
 ## Sprint 1 — 6.1.0, extensiones en el agente correcto
 

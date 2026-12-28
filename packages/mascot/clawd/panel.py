@@ -280,7 +280,7 @@ class Panel(MorePages, Gtk.Window):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.nav: dict[str, tuple[Gtk.Button, Gtk.Label]] = {}
         pages = [("overview", "Resumen", self._build_overview), ("sessions", "Sesiones", self._build_sessions),
-                 ("agent", "Agente", self._build_agent), ("council", "Consejo", self._build_council),
+                 ("agent", "Agente", self._build_agent), ("council", "Revisión", self._build_council),
                  ("guard", "Guardián", self._build_guard), None,
                  ("extensions", "Extensiones", self._build_extensions), ("models", "Modelos", self._build_models),
                  ("activity", "Actividad", self._build_activity), None,
@@ -602,7 +602,7 @@ class Panel(MorePages, Gtk.Window):
         self.when_combo.append("reset", "Al reiniciarse el límite")
         self.when_combo.set_active_id("now")
         grid.attach(self.when_combo, 3, 3, 1, 1)
-        grid.attach(label("Consejo", "small", "muted"), 0, 4, 1, 1)
+        grid.attach(label("Revisión", "small", "muted"), 0, 4, 1, 1)
         self.council_sw = Gtk.Switch(active=bool(self.app.cfg.get("council_tasks")), halign=Gtk.Align.START)
         grid.attach(self.council_sw, 1, 4, 1, 1)
         grid.attach(label("Varias IA gratis planifican antes y revisan el diff al final (no gasta tu límite).",
@@ -705,7 +705,7 @@ class Panel(MorePages, Gtk.Window):
         if t.model:
             head.pack_start(label(t.model, "chip"), False, False, 0)
         if t.council:
-            head.pack_start(label("◈ Consejo", "chip"), False, False, 0)
+            head.pack_start(label("◈ Revisión", "chip"), False, False, 0)
         if t.branch_name:
             chip = label("⑂ " + t.branch_name, "chip", ellipsize=True)
             chip.set_max_width_chars(34)

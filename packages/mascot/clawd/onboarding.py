@@ -5,7 +5,7 @@ RAM, Node, git) y `autosetup()` aplica valores seguros por defecto:
 
 - conecta Claude Code (hooks, statusline y aprobaciones desde la burbuja);
 - activa el Guardián en modo vigilante;
-- elige el mejor cerebro disponible para el chat y el Consejo;
+- elige el mejor cerebro disponible para el chat y la revisión por varios modelos;
 - instala las skills de Clawd (en español);
 - opcional: el paquete de plugins Esencial (necesita internet).
 
@@ -37,8 +37,8 @@ TUTORIAL = [
      "En Agente escribes qué hacer: Claude trabaja en segundo plano, en una rama aparte y con tope de gasto.",
      "Crear tarea", "page:agent"),
     ("council", "Pide una segunda opinión",
-     "El Consejo hace que varias IA opinen por separado y una síntesis sintetiza: ideal para decisiones de diseño.",
-     "Abrir Consejo", "page:council"),
+     "La revisión por varios modelos hace que varias IA opinen por separado y una síntesis reúna: ideal para decisiones de diseño.",
+     "Abrir revisión por varios modelos", "page:council"),
     ("extensions", "Dale superpoderes a Claude",
      "Instala plugins, servidores MCP y skills con un clic. El paquete Esencial es un buen comienzo.",
      "Ver Extensiones", "page:extensions"),
@@ -153,7 +153,7 @@ def apply_super(cfg: dict, on: bool) -> list[str]:
             cfg["guard_level"] = "vigilante"
         return ["Aprueba solo lo seguro: lecturas, tests y ediciones dentro del proyecto",
                 "El Guardián sigue bloqueando lo peligroso",
-                "Tareas del agente en modo automático, con plan y revisión del Consejo"]
+                "Tareas del agente en modo automático, con plan y revisión por varios modelos"]
     before = cfg.pop("_before_super", None) or {}
     for k, v in before.items():
         if v is None:

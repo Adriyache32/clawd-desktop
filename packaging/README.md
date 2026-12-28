@@ -5,14 +5,14 @@
 
 ```bash
 packaging/build-deb.sh
-# packaging/dist/clawd_6.3.0_all.deb
-# packaging/dist/clawd_6.3.0_all.deb.sha256
+# packaging/dist/clawd_6.3.5_all.deb
+# packaging/dist/clawd_6.3.5_all.deb.sha256
 ```
 
 Instalar (Debian/Ubuntu):
 
 ```bash
-sudo apt install ./packaging/dist/clawd_6.3.0_all.deb
+sudo apt install ./packaging/dist/clawd_6.3.5_all.deb
 clawd doctor
 ```
 
@@ -30,9 +30,9 @@ construcciones del mismo commit deben dar el mismo SHA-256:
 
 ```bash
 packaging/build-deb.sh >/dev/null
-h1=$(sha256sum packaging/dist/clawd_6.3.0_all.deb)
+h1=$(sha256sum packaging/dist/clawd_6.3.5_all.deb)
 packaging/build-deb.sh >/dev/null
-h2=$(sha256sum packaging/dist/clawd_6.3.0_all.deb)
+h2=$(sha256sum packaging/dist/clawd_6.3.5_all.deb)
 test "$h1" = "$h2" && echo "reproducible: $h1"
 ```
 

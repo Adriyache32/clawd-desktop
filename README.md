@@ -41,7 +41,7 @@ Quien usa Claude Code todo el día conoce estos dolores:
 
 ## Comparación honesta
 
-| | Clawd Desktop 6.3 | Clawd on Desk |
+| | Clawd Desktop 6.3.5 | Clawd on Desk |
 |---|---|---|
 | Base | Python + GTK3, sin Electron | Electron |
 | Plataformas | Linux (X11/XWayland) | Windows, macOS y Linux; SSH y WSL |
@@ -82,6 +82,8 @@ curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.
 ```
 
 O desde el repo: `cd packages/suite && ./install.sh` (agrega `--yes` para no responder nada, `--menu` para el menú clásico, `--uninstall` para quitarlo).
+
+¿Prefieres navegador? `cd packages/suite && python3 webui.py` abre el instalador web local en `http://127.0.0.1:8765` (mismos pasos, con estado del equipo y registro; [captura](docs/screenshots/webui-instalador.png)).
 
 El instalador hace todo solo:
 

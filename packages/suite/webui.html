@@ -3,155 +3,1039 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Clawd · instalador</title>
+<meta name="color-scheme" content="dark">
+<meta name="clawd-token" content="__CLAWD_TOKEN__">
+<title>Clawd · Instalador local</title>
+<link rel="icon" type="image/png" href="/clawd.png">
 <style>
-  :root{--o:#d97757;--o2:#e9a184;--bg:#111214;--card:#1b1d21;--line:#2a2d33;--txt:#e8e8ea;--mut:#9aa0aa;}
+  :root{
+    --ink:#0d0f11; --surface:#131619; --raised:#1a1e22;
+    --line:#252a30; --line-strong:#353c45;
+    --text:#ebe7df; --muted:#989da6; --faint:#70767f;
+    --accent:#e07a54; --accent-strong:#f0916b; --accent-ink:#1b0f09;
+    --ok:#80b48d; --warn:#d3a14b; --err:#de756b;
+    --mono:ui-monospace,"JetBrains Mono","IBM Plex Mono","DejaVu Sans Mono",Menlo,monospace;
+    --sans:"IBM Plex Sans","Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+    --radius:4px;
+  }
   *{box-sizing:border-box}
-  body{margin:0;background:radial-gradient(1100px 520px at 82% -10%,#2a1c17,transparent),var(--bg);color:var(--txt);
-       font:16px/1.5 system-ui,'Segoe UI',DejaVu Sans,sans-serif;min-height:100vh}
-  .wrap{max-width:880px;margin:0 auto;padding:34px 22px 70px}
-  header{display:flex;align-items:center;gap:20px}
-  header img{width:104px;filter:drop-shadow(0 8px 22px rgba(217,119,87,.35))}
-  h1{margin:0;font-size:31px;color:var(--o);letter-spacing:-.5px}
-  header p{margin:3px 0 0;color:var(--mut)}
-  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:22px 0}
-  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-  .card h3{margin:0 0 4px;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em}
-  .card .v{font-size:19px;font-weight:700}
-  .ok{color:#5fd38a}.bad{color:#e06c6c}
-  h2{margin:28px 0 10px;font-size:18px}
-  .row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-  button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:11px;padding:11px 16px;font-size:15px;
-         cursor:pointer;font-weight:600;transition:.15s}
-  button:hover{border-color:var(--o);color:var(--o2)}
-  button.primary{background:var(--o);color:#141414;border-color:var(--o)}
-  button.primary:hover{background:var(--o2);color:#141414}
-  button.danger:hover{border-color:#e06c6c;color:#e06c6c}
-  .tabs{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:11px;overflow:hidden}
-  .tabs button{border:0;border-radius:0;background:transparent;padding:9px 16px}
-  .tabs button.act{background:var(--o);color:#141414}
-  select{width:100%;margin-top:10px;background:var(--card);color:var(--txt);border:1px solid var(--line);
-         border-radius:11px;padding:11px 12px;font-size:15px}
-  select:focus{outline:none;border-color:var(--o)}
-  #modelInfo{margin-top:8px;color:var(--mut);font-size:13.5px}
-  #modelInfo b{color:var(--o)}
-  .tag{display:inline-block;background:#262626;border-radius:999px;padding:1px 9px;font-size:12px;margin-left:6px}
-  #log{margin-top:18px;background:#0c0d0f;border:1px solid var(--line);border-radius:11px;padding:13px;
-       font:13px/1.6 ui-monospace,Menlo,monospace;color:#c9cdd4;white-space:pre-wrap;min-height:44px;max-height:220px;overflow:auto}
-  .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--o);border-top-color:transparent;border-radius:50%;
-      animation:s .7s linear infinite;vertical-align:-2px;margin-right:8px}
-  @keyframes s{to{transform:rotate(360deg)}}
+  [hidden]{display:none !important}
+  ::selection{background:var(--accent);color:var(--accent-ink)}
+  html{background:var(--ink)}
+  body{margin:0;background:var(--ink);color:var(--text);font:15px/1.5 var(--sans);min-height:100vh;
+       -webkit-font-smoothing:antialiased}
+  button{font-family:inherit}
+  :focus-visible{outline:2px solid var(--accent-strong);outline-offset:2px}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  code{font:12.5px var(--mono);background:var(--raised);border:1px solid var(--line);border-radius:3px;
+       padding:1px 5px;color:var(--text);overflow-wrap:anywhere}
+  .eyebrow{margin:0;font:600 11px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  .eyebrow .sep{color:var(--line-strong)}
+
+  /* cabecera */
+  .topbar{height:58px;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;
+          border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5;background:var(--ink)}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .brand-mark{height:32px;width:auto;display:block}
+  .brand-copy{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+  .brand-name{font-weight:700;font-size:14px;letter-spacing:.09em;text-transform:uppercase}
+  .brand-sub{font:11px/1.3 var(--mono);color:var(--faint);letter-spacing:.04em}
+  .topbar-meta{display:flex;align-items:center;gap:14px;font:12px var(--mono);color:var(--muted);white-space:nowrap}
+  .local-badge{display:inline-flex;align-items:center;gap:7px;padding:5px 8px;border:1px solid var(--line);border-radius:3px}
+  .led{width:6px;height:6px;border-radius:50%;background:var(--ok);flex:0 0 auto}
+  .version{color:var(--faint)}
+
+  /* estructura */
+  .app{min-height:100vh;display:flex;flex-direction:column}
+  .layout{flex:1;display:grid;grid-template-columns:232px minmax(0,1fr) 296px;max-width:1440px;width:100%;margin:0 auto}
+  .steps{border-right:1px solid var(--line);padding:24px 16px 24px 24px;display:flex;flex-direction:column;gap:22px}
+  .stepper{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .step-btn{display:grid;grid-template-columns:24px minmax(0,1fr) 8px;gap:10px;align-items:start;width:100%;
+            text-align:left;background:transparent;border:1px solid transparent;border-radius:var(--radius);
+            padding:9px 8px;color:var(--muted);cursor:pointer}
+  .step-btn:hover{background:var(--raised);color:var(--text)}
+  .step-btn[aria-current="step"]{background:var(--raised);border-color:var(--line-strong);color:var(--text)}
+  .step-btn .num{font:600 12px/1.7 var(--mono);letter-spacing:.04em;color:var(--faint)}
+  .step-btn[aria-current="step"] .num{color:var(--accent)}
+  .step-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .step-name{font-size:13.5px;font-weight:600;line-height:1.35;color:inherit}
+  .step-copy small{font-size:12px;line-height:1.4;color:var(--faint)}
+  .step-btn .dot{width:8px;height:8px;border-radius:50%;border:1px solid var(--line-strong);margin-top:5px;background:transparent}
+  .step-btn[data-state="done"] .dot{background:var(--ok);border-color:var(--ok)}
+  .step-btn[aria-current="step"]:not([data-state="done"]) .dot{background:var(--accent);border-color:var(--accent)}
+  .rail-note{border-top:1px solid var(--line);padding-top:14px}
+  .rail-note p{margin:6px 0 0;color:var(--muted);font-size:12px;line-height:1.55}
+
+  .main{padding:32px 36px 40px;min-width:0}
+  .side{border-left:1px solid var(--line);padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0}
+
+  /* pasos */
+  .step-head{margin-bottom:24px}
+  .step-head h1{font-size:30px;line-height:1.12;letter-spacing:-.025em;font-weight:600;margin:8px 0 10px}
+  .step-head h1:focus{outline:none}
+  .lede{margin:0;max-width:64ch;color:var(--muted);font-size:15px;line-height:1.55}
+  .step-actions{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:26px;padding-top:18px;
+                border-top:1px solid var(--line);flex-wrap:wrap}
+  .step-note{color:var(--muted);font-size:13px;line-height:1.5;max-width:62ch}
+  .actions-right{display:flex;gap:8px;flex-wrap:wrap}
+
+  /* botones */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:600 13.5px/1 var(--sans);
+       padding:10px 14px;border-radius:var(--radius);border:1px solid var(--line-strong);background:transparent;
+       color:var(--text);cursor:pointer;transition:background .12s,border-color .12s,color .12s;white-space:nowrap}
+  .btn:hover:not(:disabled){background:var(--raised);border-color:var(--muted)}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .btn.primary:hover:not(:disabled){background:var(--accent-strong);border-color:var(--accent-strong)}
+  .btn.danger{color:var(--err);border-color:rgba(222,117,107,.4)}
+  .btn.danger:hover:not(:disabled){border-color:var(--err);background:rgba(222,117,107,.08)}
+  .btn.danger-solid{background:var(--err);border-color:var(--err);color:#1a0c0a}
+  .btn.danger-solid:hover:not(:disabled){background:#e88a81;border-color:#e88a81}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.primary:disabled{background:transparent;border-color:var(--line);color:var(--muted);opacity:.75}
+  .btn.primary.is-busy:disabled{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);opacity:.85}
+  .btn.danger-solid:disabled{background:transparent;border-color:rgba(222,117,107,.3);color:var(--err);opacity:.55}
+  .btn.is-busy::before{content:"";width:11px;height:11px;border:1.5px solid currentColor;border-right-color:transparent;
+                       border-radius:50%;animation:spin .7s linear infinite;flex:0 0 auto}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .link-btn{background:none;border:0;padding:0;font:12px var(--mono);color:var(--muted);cursor:pointer;
+            text-decoration:underline;text-underline-offset:3px}
+  .link-btn:hover:not(:disabled){color:var(--text)}
+  .link-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  /* chips de estado */
+  .chip{display:inline-flex;align-items:center;gap:6px;font:600 10.5px/1 var(--mono);letter-spacing:.06em;
+        text-transform:uppercase;padding:4px 7px;border-radius:3px;border:1px solid var(--line-strong);
+        color:var(--muted);white-space:nowrap}
+  .chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}
+  .chip.ok{color:var(--ok);border-color:rgba(128,180,141,.4)}
+  .chip.bad{color:var(--err);border-color:rgba(222,117,107,.4)}
+  .chip.warn{color:var(--warn);border-color:rgba(211,161,75,.4)}
+
+  /* tareas */
+  .task-list{display:flex;flex-direction:column;gap:12px}
+  .task{display:flex;gap:20px;align-items:flex-start;justify-content:space-between;padding:18px;
+        border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  .task-body{min-width:0}
+  .task-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+  .task-title h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+  .task p{margin:0 0 6px;color:var(--muted);font-size:13.5px;line-height:1.55;max-width:64ch}
+  .task p:last-child{margin-bottom:0}
+  .hint{color:var(--muted);font-size:12.5px;line-height:1.5;margin:0}
+  .task-action{flex:0 0 auto;display:flex;flex-direction:column;gap:8px;align-items:stretch;min-width:156px}
+
+  /* selector de modelo */
+  .segmented{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius);padding:2px;
+             background:var(--surface);margin-bottom:16px;gap:2px}
+  .seg{border:0;background:transparent;color:var(--muted);font:600 13px var(--sans);padding:8px 14px;
+       border-radius:2px;cursor:pointer}
+  .seg:hover:not(:disabled){color:var(--text)}
+  .seg.active{background:var(--raised);color:var(--accent-strong)}
+  .seg:disabled{opacity:.5;cursor:not-allowed}
+  .model-layout{display:grid;grid-template-columns:minmax(0,1fr) 264px;gap:16px;align-items:start}
+  .model-fieldset{border:0;padding:0;margin:0;min-width:0}
+  .model-list{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);
+              max-height:340px;overflow:auto;display:flex;flex-direction:column}
+  .model-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .model-row:last-child{border-bottom:0}
+  .model-row:hover{background:var(--raised)}
+  .model-row.selected{background:var(--raised)}
+  .model-row input{accent-color:var(--accent);margin:0;flex:0 0 auto;width:15px;height:15px}
+  .model-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .model-id{font:13px/1.35 var(--mono);color:var(--text);overflow-wrap:anywhere}
+  .model-row.selected .model-id{color:var(--accent-strong)}
+  .model-meta{font-size:12px;color:var(--muted);line-height:1.4}
+  .model-badge{font:600 10px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--accent);
+               border:1px solid rgba(224,122,84,.4);border-radius:3px;padding:4px 6px;white-space:nowrap}
+  .model-detail{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:16px;
+                position:sticky;top:76px}
+  .model-detail-id{font:600 14px/1.4 var(--mono);margin:8px 0 12px;overflow-wrap:anywhere}
+  .kv{margin:0 0 12px;display:flex;flex-direction:column;gap:6px}
+  .kv-row{display:flex;justify-content:space-between;gap:12px;font-size:12.5px}
+  .kv-row dt{color:var(--faint)}
+  .kv-row dd{margin:0;color:var(--text);text-align:right;overflow-wrap:anywhere}
+  .model-detail .hint{margin-bottom:12px}
+  .model-detail .btn{width:100%}
+
+  /* revisión de instalación */
+  .review-card{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:18px}
+  .review{margin:10px 0 0;display:flex;flex-direction:column}
+  .review-row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;padding:9px 0;border-top:1px solid var(--line);
+              font-size:13.5px}
+  .review-row dt{color:var(--faint);font:12px/1.6 var(--mono)}
+  .review-row dd{margin:0;color:var(--text);overflow-wrap:anywhere}
+  #review-note{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+  .callout{margin-top:12px;border:1px solid var(--line);border-left:2px solid var(--accent);padding:10px 12px;
+           font-size:13px;color:var(--muted);background:var(--surface)}
+
+  /* conexión */
+  .check{display:flex;gap:10px;align-items:flex-start;margin:10px 0;padding:10px;border:1px solid var(--line);
+         border-radius:var(--radius);background:var(--ink);cursor:pointer}
+  .check input{margin:2px 0 0;accent-color:var(--accent);width:15px;height:15px;flex:0 0 auto}
+  .check strong{display:block;font-size:13px;font-weight:600}
+  .check small{display:block;color:var(--muted);font-size:12px;line-height:1.45;margin-top:2px}
+  .maintenance{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:start;margin-top:26px;
+               padding-top:18px;border-top:1px solid var(--line)}
+  .maintenance h2{margin:0 0 4px;font-size:14px;font-weight:600}
+  .maintenance p{margin:0;color:var(--muted);font-size:13px;line-height:1.5;max-width:64ch}
+  .confirm{grid-column:1/-1;border:1px solid rgba(222,117,107,.4);background:var(--surface);border-radius:var(--radius);
+           padding:16px;display:flex;flex-direction:column;gap:10px}
+  .confirm-title{margin:0;color:var(--text);font-weight:600;font-size:14px}
+  .confirm .actions-right{justify-content:flex-end}
+
+  /* panel lateral */
+  .side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .side-block + .side-block{padding-top:18px;border-top:1px solid var(--line)}
+  .telemetry{margin:0;display:flex;flex-direction:column}
+  .tele-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);
+            font-size:12.5px}
+  .tele-row:last-child{border-bottom:0}
+  .tele-row dt{color:var(--faint)}
+  .tele-row dd{margin:0;display:inline-flex;align-items:center;gap:6px;color:var(--text);text-align:right}
+  .val .dot{width:6px;height:6px;border-radius:50%;background:var(--faint);flex:0 0 auto}
+  .val.ok .dot{background:var(--ok)}
+  .val.bad .dot{background:var(--err)}
+  .val.warn .dot{background:var(--warn)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .model-chip{font:11.5px var(--mono);border:1px solid var(--line);border-radius:3px;padding:3px 6px;
+              color:var(--muted);overflow-wrap:anywhere}
+  .log-block{margin-top:auto}
+  .log{font:11.5px/1.55 var(--mono);background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+       padding:8px;height:206px;overflow:auto;display:flex;flex-direction:column;gap:5px}
+  .log-line{display:block;overflow-wrap:anywhere}
+  .log-time{color:var(--faint)}
+  .log-kind{color:var(--muted);margin-left:4px}
+  .log-kind::after{content:" ·";color:var(--line-strong)}
+  .log-msg{color:var(--text)}
+  .log-line.ok .log-msg{color:var(--ok)}
+  .log-line.err .log-msg{color:var(--err)}
+  .log-state{font:11px var(--mono);color:var(--faint)}
+  .log-state.busy{color:var(--accent)}
+  .log-clear{margin-top:8px}
+
+  @media (max-width:1180px){
+    .layout{grid-template-columns:216px minmax(0,1fr)}
+    .steps{padding:22px 14px 22px 20px}
+    .main{padding:28px 28px 32px}
+    .side{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);display:grid;
+          grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;padding:20px 24px 28px}
+    .side-block + .side-block{padding-top:0;border-top:0}
+    .log-block{margin-top:0}
+  }
+  @media (max-width:860px){
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .steps{border-right:0;border-bottom:1px solid var(--line);padding:14px 16px}
+    .stepper{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:8px}
+    .rail-note{display:none}
+    .main{padding:22px 16px 28px}
+    .side{grid-template-columns:minmax(0,1fr);gap:18px;padding:18px 16px 24px}
+    .topbar{padding:0 16px}
+    .brand-sub{display:none}
+    .step-head h1{font-size:25px}
+    .task{flex-direction:column;gap:14px}
+    .task-action{width:100%;flex-direction:row;min-width:0}
+    .task-action .btn{flex:1}
+    .model-layout{grid-template-columns:minmax(0,1fr)}
+    .model-detail{position:static}
+    .review-row{grid-template-columns:minmax(0,1fr);gap:2px}
+    .maintenance{grid-template-columns:minmax(0,1fr)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <img src="/clawd.png" alt="Clawd">
-    <div><h1>Clawd</h1><p>Instalador · mascota de escritorio de Claude Code</p></div>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-mark" src="/clawd.png" alt="">
+      <div class="brand-copy">
+        <span class="brand-name">Clawd</span>
+        <span class="brand-sub">Instalador local</span>
+      </div>
+    </div>
+    <div class="topbar-meta">
+      <span class="local-badge"><span class="led" aria-hidden="true"></span>127.0.0.1:<span id="txt-port">—</span></span>
+      <span class="version" id="txt-version">v—</span>
+    </div>
   </header>
 
-  <div class="grid" id="status"></div>
+  <div class="layout">
 
-  <h2>1 · Preparar el sistema</h2>
-  <div class="row">
-    <button class="primary" onclick="go('deps')">Instalar dependencias</button>
-    <button onclick="go('ollama')">Instalar Ollama</button>
+    <nav class="steps" aria-label="Pasos de instalación">
+      <div>
+        <p class="eyebrow">Proceso</p>
+        <ol class="stepper" id="stepper">
+          <li><button type="button" class="step-btn" data-step="system" data-num="01">
+            <span class="num">01</span>
+            <span class="step-copy"><span class="step-name">Sistema</span><small>Dependencias y Ollama</small></span>
+            <span class="dot" aria-hidden="true"></span>
+          </button></li>
+          <li><button type="button" class="step-btn" data-step="model" data-num="02">
+            <span class="num">02</span>
+            <span class="step-copy"><span class="step-name">Modelo</span><small>Local o en la nube</small></span>
+            <span class="dot" aria-hidden="true"></span>
+          </button></li>
+          <li><button type="button" class="step-btn" data-step="install" data-num="03">
+            <span class="num">03</span>
+            <span class="step-copy"><span class="step-name">Instalación</span><small>Archivos y servicio</small></span>
+            <span class="dot" aria-hidden="true"></span>
+          </button></li>
+          <li><button type="button" class="step-btn" data-step="connect" data-num="04">
+            <span class="num">04</span>
+            <span class="step-copy"><span class="step-name">Conexión</span><small>Arrancar y enlazar Claude Code</small></span>
+            <span class="dot" aria-hidden="true"></span>
+          </button></li>
+        </ol>
+      </div>
+      <div class="rail-note">
+        <p class="eyebrow">Solo local</p>
+        <p>Esta página escucha en 127.0.0.1 y no envía telemetría. Las acciones que cambian el sistema piden tu contraseña con <code>pkexec</code>.</p>
+      </div>
+    </nav>
+
+    <main class="main">
+
+      <section class="step-panel" id="panel-system" data-panel="system" aria-labelledby="title-system">
+        <header class="step-head">
+          <p class="eyebrow">Paso 01 <span class="sep">/</span> 04</p>
+          <h1 id="title-system" tabindex="-1">Prepara el sistema</h1>
+          <p class="lede">Clawd usa Python y GTK 3. Ollama solo hace falta si vas a usar modelos locales; sin él puedes elegir un modelo en la nube.</p>
+        </header>
+        <div class="task-list">
+          <article class="task">
+            <div class="task-body">
+              <div class="task-title"><h2>Dependencias de escritorio</h2><span class="chip" id="chip-deps">…</span></div>
+              <p>GTK 3, PyGObject, pycairo y utilidades del escritorio. Se instalan con <code id="txt-pm">tu gestor de paquetes</code> y piden tu contraseña con <code>pkexec</code>.</p>
+              <p class="hint" id="hint-deps"></p>
+            </div>
+            <div class="task-action"><button type="button" class="btn primary" id="btn-deps" disabled>Instalar dependencias</button></div>
+          </article>
+          <article class="task">
+            <div class="task-body">
+              <div class="task-title"><h2>Ollama (opcional)</h2><span class="chip" id="chip-ollama">…</span></div>
+              <p>Ejecuta modelos en tu equipo. Es opcional: también puedes usar modelos en la nube de NVIDIA NIM.</p>
+              <p class="hint" id="hint-ollama"></p>
+            </div>
+            <div class="task-action"><button type="button" class="btn primary" id="btn-ollama" disabled>Instalar Ollama</button></div>
+          </article>
+        </div>
+        <footer class="step-actions">
+          <span class="step-note" id="note-system"></span>
+          <button type="button" class="btn primary" data-go="model">Continuar a modelo</button>
+        </footer>
+      </section>
+
+      <section class="step-panel" id="panel-model" data-panel="model" aria-labelledby="title-model" hidden>
+        <header class="step-head">
+          <p class="eyebrow">Paso 02 <span class="sep">/</span> 04</p>
+          <h1 id="title-model" tabindex="-1">Elige el modelo de chat</h1>
+          <p class="lede">Es el modelo que usa el chat de Clawd. Para programar en local con Ollama puedes cambiarlo después con <code>clawd models --coder</code>.</p>
+        </header>
+        <div class="segmented" role="group" aria-label="Origen del modelo">
+          <button type="button" class="seg active" id="tab-local" aria-pressed="true" disabled>Local · Ollama</button>
+          <button type="button" class="seg" id="tab-cloud" aria-pressed="false" disabled>Nube · NVIDIA NIM</button>
+        </div>
+        <div class="model-layout">
+          <fieldset class="model-fieldset">
+            <legend class="sr-only">Modelos disponibles</legend>
+            <div id="model-list" class="model-list"></div>
+          </fieldset>
+          <aside class="model-detail" aria-live="polite">
+            <p class="eyebrow">Selección</p>
+            <p class="model-detail-id" id="md-id">—</p>
+            <dl class="kv" id="md-kv"></dl>
+            <p class="hint" id="md-hint"></p>
+            <button type="button" class="btn primary" id="btn-pull" disabled>Descargar modelo</button>
+          </aside>
+        </div>
+        <footer class="step-actions">
+          <span class="step-note" id="note-model">La selección se aplica al instalar en el paso 03.</span>
+          <button type="button" class="btn primary" data-go="install">Continuar a instalación</button>
+        </footer>
+      </section>
+
+      <section class="step-panel" id="panel-install" data-panel="install" aria-labelledby="title-install" hidden>
+        <header class="step-head">
+          <p class="eyebrow">Paso 03 <span class="sep">/</span> 04</p>
+          <h1 id="title-install" tabindex="-1">Instala Clawd</h1>
+          <p class="lede">Copia la mascota a tu carpeta de usuario y registra el servicio. No usa <code>sudo</code> ni toca la configuración de Claude Code.</p>
+        </header>
+        <div class="review-card">
+          <p class="eyebrow">Resumen</p>
+          <dl class="review" id="review"></dl>
+          <p class="hint" id="review-note"></p>
+        </div>
+        <div class="callout" id="install-current" hidden></div>
+        <footer class="step-actions">
+          <span class="step-note" id="note-install"></span>
+          <div class="actions-right">
+            <button type="button" class="btn primary" id="btn-install" disabled>Instalar Clawd</button>
+            <button type="button" class="btn primary" data-go="connect" id="btn-to-connect" hidden>Ir a conexión</button>
+          </div>
+        </footer>
+      </section>
+
+      <section class="step-panel" id="panel-connect" data-panel="connect" aria-labelledby="title-connect" hidden>
+        <header class="step-head">
+          <p class="eyebrow">Paso 04 <span class="sep">/</span> 04</p>
+          <h1 id="title-connect" tabindex="-1">Arranca y conecta</h1>
+          <p class="lede">Arranca el servicio y enlaza Claude Code para que Clawd reciba permisos, sesiones y límites de uso.</p>
+        </header>
+        <div class="task-list">
+          <article class="task">
+            <div class="task-body">
+              <div class="task-title"><h2>Servicio de usuario</h2><span class="chip" id="chip-service">…</span></div>
+              <p>Unidad systemd <code>claude-mascot.service</code>. Se inicia con tu sesión gráfica.</p>
+              <p class="hint" id="hint-service"></p>
+            </div>
+            <div class="task-action">
+              <button type="button" class="btn primary" id="btn-start" disabled>Arrancar</button>
+              <button type="button" class="btn" id="btn-stop" disabled>Detener</button>
+            </div>
+          </article>
+          <article class="task">
+            <div class="task-body">
+              <div class="task-title"><h2>Claude Code</h2><span class="chip" id="chip-claude">…</span></div>
+              <p>Ejecuta <code>clawd install</code>: agrega los hooks y la statusline a <code>~/.claude/settings.json</code> y guarda un respaldo <code>.clawd-backup-*</code> al lado.</p>
+              <label class="check">
+                <input type="checkbox" id="opt-approvals">
+                <span><strong>Permitir aprobar permisos desde la burbuja</strong><small>Agrega el hook PermissionRequest. Sin esta casilla, los permisos se responden en la terminal.</small></span>
+              </label>
+              <p class="hint" id="hint-claude"></p>
+            </div>
+            <div class="task-action"><button type="button" class="btn primary" id="btn-connect" disabled>Conectar Claude Code</button></div>
+          </article>
+        </div>
+        <div class="maintenance">
+          <div>
+            <h2>Desinstalar</h2>
+            <p>Quita el servicio, el autostart, los archivos de <code>~/.local/share/clawd</code> y desconecta Claude Code de <code>settings.json</code>. No borra los modelos de Ollama ni <code>~/.config/clawd</code>.</p>
+          </div>
+          <button type="button" class="btn danger" id="btn-uninstall-open" disabled>Desinstalar…</button>
+          <div class="confirm" id="confirm-uninstall" role="alertdialog" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden>
+            <p class="confirm-title" id="confirm-title">¿Desinstalar Clawd?</p>
+            <p id="confirm-text">La mascota se detiene y se quitan los archivos instalados. Esta acción no se puede deshacer desde aquí.</p>
+            <div class="actions-right">
+              <button type="button" class="btn" id="btn-uninstall-cancel">Cancelar</button>
+              <button type="button" class="btn danger-solid" id="btn-uninstall-confirm" disabled>Sí, desinstalar</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <aside class="side" aria-label="Estado del equipo y registro">
+      <section class="side-block">
+        <div class="side-head">
+          <p class="eyebrow">Equipo</p>
+          <button type="button" class="link-btn" id="btn-refresh">Actualizar</button>
+        </div>
+        <dl class="telemetry" id="telemetry"></dl>
+      </section>
+      <section class="side-block">
+        <p class="eyebrow">Modelos en Ollama</p>
+        <div class="chips" id="installed-models"></div>
+      </section>
+      <section class="side-block log-block">
+        <div class="side-head">
+          <p class="eyebrow">Registro</p>
+          <span class="log-state" id="log-state">En espera</span>
+        </div>
+        <div class="log" id="log" role="log" aria-live="polite" aria-relevant="additions text"></div>
+        <button type="button" class="link-btn log-clear" id="btn-clear-log">Limpiar registro</button>
+      </section>
+    </aside>
+
   </div>
-
-  <h2>2 · Elige el cerebro</h2>
-  <div class="tabs">
-    <button id="tab-local" class="act" onclick="setCat('local')">Local (Ollama)</button>
-    <button id="tab-cloud" onclick="setCat('cloud')">Nube (NVIDIA / Kimi)</button>
-  </div>
-  <select id="modelSel" onchange="onSel()"></select>
-  <div id="modelInfo"></div>
-
-  <h2>3 · Instalar y arrancar</h2>
-  <div class="row">
-    <button class="primary" id="btnInstall">Instalar Clawd</button>
-    <button id="btnPull">Descargar modelo</button>
-    <button onclick="go('connect',{approvals:confirm('¿Aprobar permisos de Claude desde la burbuja de Clawd?')})">Conectar con Claude Code</button>
-    <button onclick="go('start')">Arrancar</button>
-    <button onclick="go('stop')">Detener</button>
-    <button class="danger" onclick="if(confirm('¿Desinstalar Clawd?'))go('uninstall')">Desinstalar</button>
-  </div>
-
-  <div id="log">Listo. Elige un paso…</div>
 </div>
 
 <script>
-const MODELS=[
- // local (Ollama)
- ["qwen2.5:0.5b","~0.4 GB",1,"muy básico","local"],
- ["qwen2.5:1.5b","~1.0 GB",2,"básico","local"],
- ["qwen3:1.7b","~1.4 GB",2,"básico","local"],
- ["qwen2.5:3b","~2.0 GB",3,"aceptable","local"],
- ["qwen3:4b","~2.7 GB",3,"aceptable","local"],
- ["gemma3:4b","~3.3 GB",3,"multimodal","local"],
- ["llama3.1:8b","~4.7 GB",4,"bueno","local"],
- ["deepseek-r1:8b","~5.0 GB",4,"razona paso a paso","local"],
- ["qwen3:8b","~5.2 GB",4,"de los mejores","local"],
- ["gemma3:12b","~8.1 GB",5,"muy bueno","local"],
- ["phi4:14b","~9.1 GB",5,"muy bueno","local"],
- ["qwen3:14b","~9.3 GB",5,"el más completo","local"],
- // nube
- ["kimi-k3:cloud","nube",5,"Ollama Cloud · requiere cuenta","cloud"],
- ["deepseek-ai/deepseek-v4.1-flash","nube",5,"NVIDIA · rápido y fuerte","cloud"],
- ["z-ai/glm-5.3","nube",5,"NVIDIA · muy capaz","cloud"],
- ["z-ai/glm-5.3-flash","nube",4,"NVIDIA · rápido","cloud"],
- ["moonshotai/kimi-k3","nube",5,"NVIDIA · el más potente","cloud"],
- ["openai/gpt-oss-20b","nube",4,"NVIDIA · abierto","cloud"],
- ["google/gemma-4-31b-it","nube",5,"NVIDIA","cloud"],
- ["meta/llama-3.2-90b-vision-instruct","nube",5,"NVIDIA · ve imágenes","cloud"],
- ["mistralai/mistral-large-2-instruct","nube",5,"NVIDIA","cloud"],
- ["nvidia/nemotron-3-ultra-550b-a55b","nube",5,"NVIDIA · 550B","cloud"],
- ["nvidia/nemotron-3-super-120b-a12b","nube",5,"NVIDIA · 120B","cloud"],
- ["nvidia/nemotron-3.5-lightning-30b-a3b","nube",4,"NVIDIA · veloz","cloud"],
- ["writer/palmyra-creative-122b","nube",4,"NVIDIA · creativo","cloud"]
-];
-let cat="local", sel="qwen2.5:1.5b", st={};
-const log=m=>document.getElementById('log').textContent=m;
-const busy=m=>document.getElementById('log').innerHTML='<span class="sp"></span>'+m;
-const stars=n=>'★'.repeat(n)+'☆'.repeat(5-n);
-const isNvidia=id=>id.includes('/');
-const apiOf=id=>isNvidia(id)?'nvidia':'ollama';
+(() => {
+  'use strict';
 
-function setCat(c){cat=c;document.getElementById('tab-local').className=c==='local'?'act':'';
-  document.getElementById('tab-cloud').className=c==='cloud'?'act':'';
-  const list=MODELS.filter(m=>m[4]===c);
-  if(!list.some(m=>m[0]===sel)) sel=list[0][0];
-  document.getElementById('modelSel').innerHTML=list.map(([id,ram,iq,lbl])=>{
-    const rec=(c==='local'&&id===st.recommend)?'  · recomendado':'';
-    return `<option value="${id}" ${id===sel?'selected':''}>${id} — ${ram}${rec}</option>`;}).join('');
-  onSel();
-}
-function onSel(){
-  sel=document.getElementById('modelSel').value;
-  const m=MODELS.find(x=>x[0]===sel)||[];
-  document.getElementById('modelInfo').innerHTML=`inteligencia <b>${stars(m[2]||3)}</b> · ${m[3]||''}`+
-    (cat==='cloud'?'<span class="tag">no gasta tu RAM</span>':'<span class="tag">se libera a los 30 s</span>');
-  document.getElementById('btnPull').style.display=cat==='cloud'?'none':'';
-}
-async function refresh(){
-  st=await (await fetch('/api/status')).json();
-  if(cat==='local'&&!st.models.includes(sel)) sel=st.recommend;
-  document.getElementById('status').innerHTML=`
-    <div class="card"><h3>RAM del equipo</h3><div class="v">${st.ram} GB</div></div>
-    <div class="card"><h3>Dependencias</h3><div class="v ${st.deps_ok?'ok':'bad'}">${st.deps_ok?'OK':'faltan'}</div></div>
-    <div class="card"><h3>Ollama</h3><div class="v ${st.ollama?'ok':'bad'}">${st.ollama?'instalado':'no'}</div></div>
-    <div class="card"><h3>Clawd</h3><div class="v ${st.service==='active'?'ok':''}">${st.service}</div></div>`;
-  setCat(cat);
-  document.getElementById('btnInstall').onclick=()=>go('install',{model:sel,api:apiOf(sel)}).then(()=>go('start'));
-  document.getElementById('btnPull').onclick=()=>apiOf(sel)==='nvidia'?log('Los modelos de nube no se descargan: se usan al instante.'):go('pull',{model:sel});
-}
-async function go(action,body={}){
-  busy('Ejecutando '+action+'…');
-  try{const r=await (await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Clawd-Token':'__CLAWD_TOKEN__'},body:JSON.stringify(body)})).json();
-      log('✔ '+r.message);}
-  catch(e){log('✖ '+e);}
-  await refresh();
-}
-refresh();
+  const $ = (sel, root = document) => root.querySelector(sel);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const TOKEN = $('meta[name="clawd-token"]').content;
+
+  const STEPS = ['system', 'model', 'install', 'connect'];
+  const ACTION_LABEL = {
+    deps: 'dependencias', ollama: 'Ollama', pull: 'descarga', install: 'instalación',
+    start: 'arranque', stop: 'detención', connect: 'conexión', uninstall: 'desinstalación',
+  };
+
+  const state = {
+    st: null, step: 'system', cat: 'local', sel: '', selTouched: false,
+    busy: false, busyBtn: null, started: 0, timer: null,
+    log: [], listKey: '',
+  };
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined && text !== null) node.textContent = String(text);
+    return node;
+  }
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function clock() {
+    const d = new Date();
+    return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds());
+  }
+  function fmtElapsed(ms) {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    return Math.floor(s / 60) + ':' + pad2(s % 60);
+  }
+  function serviceInfo(value) {
+    const v = value || 'apagada';
+    if (v === 'active') return { text: 'Activo', cls: 'ok' };
+    if (v === 'inactive' || v === 'apagada' || v === 'unknown') return { text: 'Detenido', cls: '' };
+    if (v === 'activating' || v === 'deactivating') return { text: 'Cambiando', cls: 'warn' };
+    if (v === 'failed') return { text: 'Con error', cls: 'bad' };
+    return { text: v, cls: 'warn' };
+  }
+  function setChip(node, text, cls) {
+    node.textContent = text;
+    node.className = 'chip' + (cls ? ' ' + cls : '');
+  }
+
+  const localModels = () => (state.st && state.st.catalog && state.st.catalog.local) || [];
+  const cloudModels = () => (state.st && state.st.catalog && state.st.catalog.cloud) || [];
+  const findLocal = id => localModels().find(m => m.id === id) || null;
+  const apiOf = id => id.includes('/') ? 'nvidia' : 'ollama';
+  function selectedModel() {
+    if (state.cat === 'cloud') return { id: state.sel, cloud: true };
+    return findLocal(state.sel) || { id: state.sel, cloud: false };
+  }
+  function modelDownloaded(id) {
+    return !!(state.st && state.st.models && state.st.models.includes(id));
+  }
+  function selectedReady() {
+    if (!state.sel || !state.st) return false;
+    if (state.cat === 'cloud') {
+      return !!(state.st.installed && state.st.configured_api === 'nvidia' && state.st.configured_model === state.sel);
+    }
+    return modelDownloaded(state.sel);
+  }
+
+  // ---------- selección inicial y categorías ----------
+  function initSelection() {
+    const st = state.st;
+    if (!st) return;
+    if (!state.selTouched) {
+      if (st.configured_api === 'nvidia' && st.configured_model && cloudModels().includes(st.configured_model)) {
+        state.cat = 'cloud'; state.sel = st.configured_model;
+      } else if (st.configured_model && localModels().some(m => m.id === st.configured_model)) {
+        state.cat = 'local'; state.sel = st.configured_model;
+      } else if (st.recommend && localModels().some(m => m.id === st.recommend)) {
+        state.cat = 'local'; state.sel = st.recommend;
+      } else if (localModels().length) {
+        state.cat = 'local'; state.sel = localModels()[0].id;
+      }
+    }
+    if (state.cat === 'local' && !localModels().some(m => m.id === state.sel)) {
+      state.sel = (st.recommend && findLocal(st.recommend) ? st.recommend : (localModels()[0] || {}).id) || '';
+    }
+    if (state.cat === 'cloud' && !cloudModels().includes(state.sel)) {
+      state.sel = cloudModels()[0] || '';
+    }
+  }
+  function syncTabs() {
+    const local = state.cat === 'local';
+    $('#tab-local').classList.toggle('active', local);
+    $('#tab-cloud').classList.toggle('active', !local);
+    $('#tab-local').setAttribute('aria-pressed', String(local));
+    $('#tab-cloud').setAttribute('aria-pressed', String(!local));
+  }
+  function setCategory(cat) {
+    if (state.busy || !state.st) return;
+    state.cat = cat;
+    state.selTouched = true;
+    const ids = cat === 'local' ? localModels().map(m => m.id) : cloudModels();
+    if (!ids.includes(state.sel)) {
+      state.sel = cat === 'local'
+        ? ((state.st.recommend && ids.includes(state.st.recommend) ? state.st.recommend : ids[0]) || '')
+        : (ids[0] || '');
+    }
+    syncTabs();
+    renderModels(); renderStepper(); renderInstall(); syncButtons();
+  }
+
+  // ---------- navegación ----------
+  function renderPanel() {
+    STEPS.forEach(id => { $('#panel-' + id).hidden = id !== state.step; });
+  }
+  function setStep(id, focus = true) {
+    if (!STEPS.includes(id)) return;
+    state.step = id;
+    renderPanel(); renderStepper();
+    if (focus) {
+      const title = $('#panel-' + id + ' h1');
+      if (title) title.focus({ preventScroll: true });
+    }
+    window.scrollTo(0, 0);
+  }
+  function stepDone(step) {
+    const st = state.st || {};
+    if (step === 'system') return !!st.deps_ok;
+    if (step === 'model') return selectedReady();
+    if (step === 'install') return !!st.installed;
+    if (step === 'connect') return !!(st.installed && st.service === 'active' && st.claude_connected);
+    return false;
+  }
+  function renderStepper() {
+    $$('#stepper .step-btn').forEach(btn => {
+      const id = btn.dataset.step;
+      const active = id === state.step;
+      const done = stepDone(id);
+      btn.dataset.state = done ? 'done' : (active ? 'active' : 'pending');
+      if (active) btn.setAttribute('aria-current', 'step'); else btn.removeAttribute('aria-current');
+      const name = btn.querySelector('.step-name').textContent;
+      btn.setAttribute('aria-label', 'Paso ' + btn.dataset.num + ', ' + name + (done ? ', completado' : ''));
+    });
+  }
+
+  // ---------- estado del equipo ----------
+  function renderTelemetry() {
+    const st = state.st || {};
+    const box = $('#telemetry');
+    box.textContent = '';
+    const svc = serviceInfo(st.service);
+    const rows = [
+      ['RAM total', (st.ram || 0) + ' GB', ''],
+      ['Gestor de paquetes', st.pm || 'No detectado', st.pm ? '' : 'warn'],
+      ['Dependencias', st.deps_ok ? 'Listas' : 'Faltan', st.deps_ok ? 'ok' : 'bad'],
+      ['Ollama', st.ollama ? 'Instalado' : 'No instalado', st.ollama ? 'ok' : ''],
+      ['Instalación', st.installed ? 'Instalada' : 'No instalada', st.installed ? 'ok' : ''],
+      ['Servicio', svc.text, svc.cls],
+      ['Claude Code CLI', st.claude ? 'Detectado' : 'No detectado', st.claude ? 'ok' : ''],
+      ['Claude conectado', st.claude_connected ? 'Sí' : 'No', st.claude_connected ? 'ok' : ''],
+    ];
+    rows.forEach(([key, value, cls]) => {
+      const row = el('div', 'tele-row');
+      row.appendChild(el('dt', '', key));
+      const dd = el('dd', cls ? 'val ' + cls : 'val');
+      dd.appendChild(el('span', 'dot', ''));
+      dd.appendChild(el('span', '', value));
+      row.appendChild(dd);
+      box.appendChild(row);
+    });
+    const chips = $('#installed-models');
+    chips.textContent = '';
+    const models = st.models || [];
+    if (!models.length) chips.appendChild(el('span', 'hint', 'Ninguno todavía.'));
+    else models.forEach(id => chips.appendChild(el('span', 'model-chip', id)));
+  }
+
+  function renderSystem() {
+    const st = state.st || {};
+    setChip($('#chip-deps'), st.deps_ok ? 'Listas' : 'Faltan', st.deps_ok ? 'ok' : 'bad');
+    $('#txt-pm').textContent = st.pm || 'sin gestor detectado';
+    $('#hint-deps').textContent = st.deps_ok
+      ? 'GTK 3, PyGObject y pycairo responden correctamente.'
+      : 'Se instalarán con pkexec; tu contraseña se pide en una ventana del sistema.';
+    setChip($('#chip-ollama'), st.ollama ? 'Instalado' : 'No instalado', st.ollama ? 'ok' : '');
+    $('#hint-ollama').textContent = st.ollama
+      ? 'Puedes usar modelos locales o en la nube.'
+      : 'Opcional. Sin Ollama solo funcionan los modelos en la nube de NVIDIA NIM.';
+    $('#note-system').textContent = st.deps_ok
+      ? 'Sistema listo para continuar.'
+      : 'Las dependencias son necesarias para instalar y abrir Clawd.';
+  }
+
+  // ---------- modelos ----------
+  function renderModels() {
+    const st = state.st || {};
+    const local = state.cat === 'local';
+    const items = local
+      ? localModels().map(m => ({
+          id: m.id,
+          meta: [m.size, m.level, m.license].filter(Boolean).join(' · '),
+          badge: m.id === st.recommend ? 'Recomendado' : (modelDownloaded(m.id) ? 'Descargado' : ''),
+        }))
+      : cloudModels().map(id => ({ id, meta: 'NVIDIA NIM · sin descarga local', badge: '' }));
+    const key = state.cat + '|' + (st.recommend || '') + '|' + JSON.stringify(items);
+    if (key !== state.listKey) {
+      state.listKey = key;
+      const list = $('#model-list');
+      list.textContent = '';
+      if (!items.length) {
+        list.appendChild(el('p', 'hint', 'No hay modelos disponibles.'));
+      } else {
+        items.forEach(item => {
+          const row = el('label', 'model-row');
+          row.dataset.id = item.id;
+          const input = document.createElement('input');
+          input.type = 'radio';
+          input.name = 'model';
+          input.value = item.id;
+          input.addEventListener('change', () => {
+            if (!input.checked) return;
+            state.sel = item.id;
+            state.selTouched = true;
+            syncModelSelection();
+            renderModelDetail();
+            renderStepper();
+            renderInstall();
+            syncButtons();
+          });
+          const body = el('span', 'model-body');
+          body.appendChild(el('span', 'model-id', item.id));
+          body.appendChild(el('span', 'model-meta', item.meta));
+          row.appendChild(input);
+          row.appendChild(body);
+          if (item.badge) row.appendChild(el('span', 'model-badge', item.badge));
+          list.appendChild(row);
+        });
+      }
+    }
+    syncModelSelection();
+    renderModelDetail();
+  }
+  function syncModelSelection() {
+    $$('#model-list .model-row').forEach(row => {
+      const on = row.dataset.id === state.sel;
+      row.querySelector('input').checked = on;
+      row.classList.toggle('selected', on);
+    });
+  }
+  function renderModelDetail() {
+    const st = state.st || {};
+    const m = selectedModel();
+    $('#md-id').textContent = m.id || '—';
+    const kv = $('#md-kv');
+    kv.textContent = '';
+    const add = (key, value) => {
+      const row = el('div', 'kv-row');
+      row.appendChild(el('dt', '', key));
+      row.appendChild(el('dd', '', value));
+      kv.appendChild(row);
+    };
+    const hint = $('#md-hint');
+    if (state.cat === 'local') {
+      add('Tamaño', m.size || '—');
+      add('Nivel', m.level || '—');
+      add('Licencia', m.license || '—');
+      add('Descarga', modelDownloaded(m.id) ? 'Descargada' : 'Pendiente');
+      if (!st.ollama) hint.textContent = 'Ollama no está instalado. Instálalo en el paso 01 para descargar modelos locales.';
+      else if (modelDownloaded(m.id)) hint.textContent = 'El modelo ya está descargado en Ollama.';
+      else hint.textContent = 'Se descargará ' + (m.size || 'el modelo') + ' con Ollama. Puede tardar según tu conexión.';
+    } else {
+      add('Proveedor', 'NVIDIA NIM');
+      add('Descarga', 'No usa disco local');
+      add('Requisito', 'Clave API de NVIDIA');
+      add('Configurar', 'clawd key nvidia <clave>');
+      hint.textContent = 'No se descarga: al instalar, Clawd queda configurado para usar este modelo con tu clave de NVIDIA NIM.';
+    }
+    syncButtons();
+  }
+
+  // ---------- instalación ----------
+  function renderInstall() {
+    const st = state.st || {};
+    const m = selectedModel();
+    const review = $('#review');
+    review.textContent = '';
+    const add = (key, value) => {
+      const row = el('div', 'review-row');
+      row.appendChild(el('dt', '', key));
+      row.appendChild(el('dd', '', value));
+      review.appendChild(row);
+    };
+    add('Modelo', m.id || 'Sin seleccionar');
+    if (state.cat === 'local') {
+      add('Proveedor', 'Ollama · local');
+      add('Licencia', m.license || '—');
+      add('Descarga', modelDownloaded(m.id) ? 'Descargada' : 'Pendiente de descargar');
+    } else {
+      add('Proveedor', 'NVIDIA NIM · nube');
+      add('Requisito', 'clawd key nvidia <clave>');
+    }
+    add('Destino', '~/.local/share/clawd/app');
+    add('Servicio', 'claude-mascot.service (systemd de usuario)');
+    add('Autostart', '~/.config/autostart/claude-mascot.desktop');
+    const notes = [];
+    if (st.installed) notes.push('Ya hay una instalación en ese destino; instalar la sobrescribe.');
+    notes.push('Este paso no modifica ~/.claude/settings.json: conectar Claude Code es el paso 04.');
+    if (state.cat === 'local' && m.id && !modelDownloaded(m.id)) {
+      notes.push('El modelo elegido aún no está descargado; puedes descargarlo en el paso 02.');
+    }
+    $('#review-note').textContent = notes.join(' ');
+    const current = $('#install-current');
+    if (st.installed && st.configured_model) {
+      current.hidden = false;
+      current.textContent = 'Instalación actual: ' + st.configured_model + ' · ' +
+        (st.configured_api === 'nvidia' ? 'NVIDIA NIM' : 'Ollama') + '.';
+    } else {
+      current.hidden = true;
+      current.textContent = '';
+    }
+    let note;
+    if (!st.deps_ok) note = 'Instala las dependencias del paso 01 antes de instalar.';
+    else if (st.installed) note = 'Clawd está instalado. Puedes reinstalar o pasar a conexión.';
+    else note = 'La instalación copia archivos a tu carpeta de usuario y registra el servicio; no usa sudo.';
+    $('#note-install').textContent = note;
+  }
+
+  // ---------- conexión ----------
+  function renderConnect() {
+    const st = state.st || {};
+    const svc = serviceInfo(st.service);
+    setChip($('#chip-service'), svc.text, svc.cls);
+    if (!st.installed) $('#hint-service').textContent = 'Clawd aún no está instalado. Complétalo en el paso 03.';
+    else if (svc.cls === 'ok') $('#hint-service').textContent = 'El servicio está activo y la mascota debería estar visible.';
+    else $('#hint-service').textContent = 'El servicio está detenido; al arrancarlo se abre la mascota.';
+
+    if (!st.claude) {
+      setChip($('#chip-claude'), 'Sin Claude Code', 'warn');
+      $('#hint-claude').textContent = 'No se encontró el comando claude en PATH.';
+    } else if (st.claude_connected) {
+      setChip($('#chip-claude'), 'Conectado', 'ok');
+      $('#hint-claude').textContent = 'Los hooks de Clawd ya están en settings.json.';
+    } else {
+      setChip($('#chip-claude'), 'Sin conectar', '');
+      $('#hint-claude').textContent = st.installed
+        ? 'Conectar agrega los hooks y la statusline a settings.json.'
+        : 'Instala Clawd antes de conectar Claude Code.';
+    }
+    if (!st.installed) $('#confirm-uninstall').hidden = true;
+  }
+
+  // ---------- botones ----------
+  function syncButtons() {
+    const st = state.st;
+    if (!st) return;
+    const busy = state.busy;
+    const svc = st.service || 'apagada';
+    const set = (id, opts) => {
+      const b = $(id);
+      if (!b) return;
+      b.className = opts.cls;
+      b.disabled = busy || opts.disabled;
+      if (!(busy && state.busyBtn === b)) b.textContent = opts.label;
+    };
+
+    set('#btn-deps', {
+      label: st.deps_ok ? 'Instaladas' : (st.pm ? 'Instalar dependencias' : 'Sin gestor compatible'),
+      disabled: st.deps_ok || !st.pm,
+      cls: st.deps_ok || !st.pm ? 'btn' : 'btn primary',
+    });
+    set('#btn-ollama', {
+      label: st.ollama ? 'Instalado' : 'Instalar Ollama',
+      disabled: st.ollama,
+      cls: st.ollama ? 'btn' : 'btn primary',
+    });
+
+    const local = state.cat === 'local';
+    const pull = $('#btn-pull');
+    pull.hidden = !local;
+    if (local) {
+      const done = modelDownloaded(state.sel);
+      set('#btn-pull', {
+        label: done ? 'Ya descargado' : 'Descargar modelo',
+        disabled: !st.ollama || done || !state.sel,
+        cls: done || !st.ollama ? 'btn' : 'btn primary',
+      });
+    }
+
+    const canInstall = !!st.deps_ok && !!state.sel;
+    set('#btn-install', {
+      label: st.installed ? 'Reinstalar Clawd' : 'Instalar Clawd',
+      disabled: !canInstall,
+      cls: st.installed ? 'btn' : 'btn primary',
+    });
+    const toConnect = $('#btn-to-connect');
+    toConnect.hidden = !st.installed;
+    if (st.installed) set('#btn-to-connect', { label: 'Ir a conexión', disabled: false, cls: 'btn primary' });
+
+    set('#btn-start', {
+      label: 'Arrancar',
+      disabled: !st.installed || svc === 'active' || svc === 'activating',
+      cls: 'btn primary',
+    });
+    const canStop = svc === 'active' || svc === 'activating' || svc === 'failed' || svc === 'deactivating';
+    set('#btn-stop', { label: 'Detener', disabled: !st.installed || !canStop, cls: 'btn' });
+
+    set('#btn-connect', {
+      label: st.claude_connected ? 'Volver a conectar' : 'Conectar Claude Code',
+      disabled: !st.installed || !st.claude,
+      cls: st.claude_connected ? 'btn' : 'btn primary',
+    });
+
+    set('#btn-uninstall-open', {
+      label: 'Desinstalar…',
+      disabled: !st.installed && svc === 'apagada',
+      cls: 'btn danger',
+    });
+    set('#btn-uninstall-confirm', { label: 'Sí, desinstalar', disabled: false, cls: 'btn danger-solid' });
+
+    $('#tab-local').disabled = busy;
+    $('#tab-cloud').disabled = busy;
+
+    $$('.btn').forEach(b => b.classList.toggle('is-busy', busy && b === state.busyBtn));
+    if (busy && state.busyBtn) state.busyBtn.textContent = 'Ejecutando…';
+  }
+
+  // ---------- registro ----------
+  function logLine(entry) {
+    const line = el('div', 'log-line' + (entry.cls ? ' ' + entry.cls : ''));
+    line.appendChild(el('span', 'log-time', entry.time));
+    line.appendChild(el('span', 'log-kind', entry.kind));
+    line.appendChild(el('span', 'log-msg', entry.text));
+    return line;
+  }
+  function renderLog() {
+    const box = $('#log');
+    box.textContent = '';
+    state.log.forEach(entry => box.appendChild(logLine(entry)));
+    box.scrollTop = box.scrollHeight;
+  }
+  function addLog(kind, text, cls) {
+    const entry = { time: clock(), kind, text, cls: cls || '' };
+    state.log.push(entry);
+    const box = $('#log');
+    if (state.log.length > 80) {
+      state.log.shift();
+      if (box.firstChild) box.removeChild(box.firstChild);
+    }
+    box.appendChild(logLine(entry));
+    box.scrollTop = box.scrollHeight;
+  }
+  function tickBusy() {
+    if (!state.busy) return;
+    $('#log-state').textContent = 'Ejecutando · ' + fmtElapsed(Date.now() - state.started);
+  }
+
+  // ---------- estado global ----------
+  function applyStatus(st) {
+    state.st = st;
+    initSelection();
+    syncTabs();
+    $('#txt-port').textContent = st.port || '—';
+    $('#txt-version').textContent = 'v' + (st.version || '—');
+    renderStepper();
+    renderTelemetry();
+    renderSystem();
+    renderModels();
+    renderInstall();
+    renderConnect();
+    renderPanel();
+    syncButtons();
+  }
+
+  async function refreshStatus(showError) {
+    try {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      applyStatus(await res.json());
+      return true;
+    } catch (err) {
+      if (showError) addLog('sistema', 'No se pudo leer el estado: ' + (err && err.message ? err.message : String(err)), 'err');
+      return false;
+    }
+  }
+
+  async function run(action, body, kind, btn) {
+    if (state.busy || !state.st) return;
+    state.busy = true;
+    state.busyBtn = btn || null;
+    state.started = Date.now();
+    $('#log-state').textContent = 'Ejecutando · 0:00';
+    $('#log-state').classList.add('busy');
+    addLog(kind, 'Ejecutando ' + (ACTION_LABEL[action] || action) + '…');
+    syncButtons();
+    state.timer = setInterval(tickBusy, 1000);
+
+    let ok = false;
+    let message = '';
+    try {
+      const res = await fetch('/api/' + action, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Clawd-Token': TOKEN },
+        body: JSON.stringify(body || {}),
+      });
+      let data = null;
+      try { data = await res.json(); } catch (_) { data = null; }
+      if (data && data.status) applyStatus(data.status);
+      message = data && data.message ? data.message : 'Respuesta inválida del servidor (HTTP ' + res.status + ').';
+      ok = !!(res.ok && data && data.ok);
+    } catch (err) {
+      message = 'No se pudo contactar con el servidor local: ' + (err && err.message ? err.message : String(err));
+    } finally {
+      if (state.timer) clearInterval(state.timer);
+      state.timer = null;
+      state.busy = false;
+      state.busyBtn = null;
+      $('#log-state').textContent = 'En espera';
+      $('#log-state').classList.remove('busy');
+      addLog(kind, message, ok ? 'ok' : 'err');
+      syncButtons();
+    }
+  }
+
+  function wire() {
+    $$('#stepper .step-btn').forEach(btn => {
+      btn.addEventListener('click', () => setStep(btn.dataset.step));
+    });
+    $$('[data-go]').forEach(btn => {
+      btn.addEventListener('click', () => setStep(btn.dataset.go));
+    });
+    $('#tab-local').addEventListener('click', () => setCategory('local'));
+    $('#tab-cloud').addEventListener('click', () => setCategory('cloud'));
+
+    $('#btn-deps').addEventListener('click', () => run('deps', {}, 'deps', $('#btn-deps')));
+    $('#btn-ollama').addEventListener('click', () => run('ollama', {}, 'ollama', $('#btn-ollama')));
+    $('#btn-pull').addEventListener('click', () => {
+      if (state.cat !== 'local' || !state.sel) return;
+      run('pull', { model: state.sel }, 'modelo', $('#btn-pull'));
+    });
+    $('#btn-install').addEventListener('click', () => {
+      if (!state.sel) return;
+      run('install', { model: state.sel, api: apiOf(state.sel) }, 'instalar', $('#btn-install'));
+    });
+    $('#btn-start').addEventListener('click', () => run('start', {}, 'servicio', $('#btn-start')));
+    $('#btn-stop').addEventListener('click', () => run('stop', {}, 'servicio', $('#btn-stop')));
+    $('#btn-connect').addEventListener('click', () => {
+      run('connect', { approvals: $('#opt-approvals').checked }, 'conectar', $('#btn-connect'));
+    });
+
+    $('#btn-uninstall-open').addEventListener('click', () => {
+      $('#confirm-uninstall').hidden = false;
+      $('#btn-uninstall-cancel').focus();
+    });
+    $('#btn-uninstall-cancel').addEventListener('click', () => {
+      $('#confirm-uninstall').hidden = true;
+      $('#btn-uninstall-open').focus();
+    });
+    $('#btn-uninstall-confirm').addEventListener('click', async () => {
+      await run('uninstall', {}, 'desinstalar', $('#btn-uninstall-confirm'));
+      if (state.st && !state.st.installed) $('#confirm-uninstall').hidden = true;
+    });
+
+    $('#btn-refresh').addEventListener('click', async () => {
+      if (state.busy) return;
+      const btn = $('#btn-refresh');
+      btn.disabled = true;
+      await refreshStatus(true);
+      btn.disabled = false;
+    });
+    $('#btn-clear-log').addEventListener('click', () => {
+      state.log = [];
+      renderLog();
+    });
+  }
+
+  function init() {
+    wire();
+    syncTabs();
+    renderPanel();
+    addLog('sistema', 'Interfaz lista. Ninguna acción ejecutada todavía.');
+    refreshStatus(true);
+  }
+
+  init();
+})();
 </script>
 </body>
 </html>

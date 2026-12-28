@@ -18,6 +18,22 @@ cualquiera pueda entrar sin preguntar.
 6. **CI.** `py_compile`, `pyflakes`, `unittest` y `bash -n`. Verde para mergear.
 7. **Release.** Cada 5 a 7 días, con tag y notas.
 
+## Versiones
+
+La versión tiene **tres números**: `MAYOR.MEJORA.MENOR`.
+
+- **6 (mayor):** actualización grande que cambia el alcance o la forma de usar
+  Clawd. Ejemplo: agregar agentes nuevos o cambiar el modelo de instalación.
+- **3 (mejora):** una mejora concreta o un conjunto de arreglos importantes que
+  sí cambian el comportamiento. Ejemplo: extensiones por agente o modelo local.
+- **5 (menor):** cambios pequeños, de copy, documentación, comandos de apoyo o
+  correcciones puntuales que no cambian el flujo principal.
+
+Ejemplo: `6.3.5` es la base 6, con las mejoras de la línea 3 y el quinto ajuste
+menor. El número se cambia en `packages/mascot/clawd/__init__.py`, en
+`CHANGELOG.md` y en las notas del release; `clawd --version` debe mostrar el
+mismo valor.
+
 ## Reglas de copy
 
 - Una idea por frase.

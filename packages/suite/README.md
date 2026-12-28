@@ -11,7 +11,11 @@ El instalador de **terminal** (funciona sin navegador y sin internet permanente)
   - Elegir modelo (local o nube, con estrellas de "inteligencia")
   - Ver estado · Desinstalar
   - Instalador web *(opcional, requiere navegador)*
-- **`webui.py` + `webui.html`** — instalador web opcional en `127.0.0.1:8765`.
+![Instalador web de Clawd](../../docs/screenshots/webui-instalador.png)
+
+- **`webui.py` + `webui.html`** — instalador web opcional en `127.0.0.1:8765`: flujo de 4 pasos
+  (Sistema, Modelo, Instalación, Conexión), estado real del equipo, registro de acciones,
+  resumen antes de instalar y confirmación de desinstalación. Sin recursos externos ni telemetría.
 
 ## Uso
 

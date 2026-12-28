@@ -570,6 +570,10 @@ def cmd_doctor() -> int:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     sub = argv[0] if argv else "status"
+    if sub in ("--version", "-V", "version"):
+        from clawd import __version__
+        print(f"Clawd {__version__}")
+        return 0
     try:
         if sub == "hook":
             return cmd_hook()
