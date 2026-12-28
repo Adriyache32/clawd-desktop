@@ -1,5 +1,15 @@
 # Cambios
 
+## 6.3.0
+
+Salida: README de aterrizaje, comparación honesta, kit de lanzamiento y `.deb`.
+
+- README con frase, captura, instalación de una línea, límites honestos y comparación con Clawd on Desk.
+- `docs/COMPARACION.md` reescrita para v6.3: qué tenemos, qué tienen ellos y qué nos falta.
+- `docs/LANZAMIENTO.md`: textos para Show HN, r/ClaudeAI, r/LocalLLaMA y r/linux; ficha borrador para el registro de MCP (sin publicarla hasta que exista servidor y paquete).
+- `packaging/build-deb.sh`: `.deb` de arquitectura `all` reproducible sin `dpkg-deb`; `packaging/README.md` con instalación y reversión.
+- Versión del módulo a 6.3.0.
+
 ## 6.2.0
 
 Modelo local para programar, elegido por RAM libre.

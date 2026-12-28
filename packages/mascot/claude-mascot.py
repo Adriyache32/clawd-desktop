@@ -104,7 +104,7 @@ PET_PHRASES = ["¡Jeje!", "¡Eso hace cosquillas!", "¡Me moviste!", "¡Hola de 
 SLEEP_PHRASES = ["Zzz…", "Soñando con píxeles…", "Cinco minutos más…"]
 HELP = ("Clic en mí abre el Centro de mando. Escribe uso, sesiones o panel para ver Claude Code. "
         "Con '! tarea' se la encargo a Claude Code como agente. 'consejo: pregunta' junta a varias IA; "
-        "'modelos', 'guardián', 'super poder' y 'tutorial' abren su página. También: abre youtube/terminal, "
+        "'modelos', 'guardián', 'modo autónomo' y 'tutorial' abren su página. También: abre youtube/terminal, "
         "busca <tema>, sube/baja volumen, captura, bloquea. Lo demás va al mejor modelo disponible.")
 CFG_DEFAULTS = {"follow_claude": True, "desktop_notifications": True, "sounds": True, "speak_alerts": False,
                 "approvals": False, "approval_wait": 40, "default_mode": "edit", "default_budget": 2.0,
