@@ -23,6 +23,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango  # noqa: E402
 from . import __version__  # noqa: E402
 from .agent import MODES, Task  # noqa: E402
 from .core import fmt_clock, fmt_duration, fmt_when, short  # noqa: E402
+from .panel_more import MorePages  # noqa: E402
 
 C = {
     "bg": "#1A1918", "surface": "#232220", "surface2": "#2C2A27", "border": "#3A3733",
@@ -167,9 +168,10 @@ TASK_TEXT = {"queued": "En cola", "running": "Trabajando", "done": "Terminada", 
 class Bar(Gtk.DrawingArea):
     """Barra fina de progreso (la LevelBar de GTK no respeta bien la altura con temas)."""
 
-    def __init__(self, pct: float | None, height: int = 8) -> None:
+    def __init__(self, pct: float | None, height: int = 8, color: str | None = None) -> None:
         super().__init__()
         self.pct = pct
+        self.color = color
         self.set_size_request(80, height)
         self.set_valign(Gtk.Align.CENTER)
         self.connect("draw", self._draw)
@@ -188,7 +190,7 @@ class Bar(Gtk.DrawingArea):
         cr.fill()
         if self.pct:
             fw = max(h, w * min(100, self.pct) / 100)
-            cr.set_source_rgb(*rgb(C["red"] if self.pct >= 85 else C["yellow"] if self.pct >= 70 else C["blue"]))
+            cr.set_source_rgb(*rgb(C[self.color] if self.color else C["red"] if self.pct >= 85 else C["yellow"] if self.pct >= 70 else C["blue"]))
             pill_path(fw)
             cr.fill()
         return False
@@ -245,7 +247,7 @@ class Ring(Gtk.DrawingArea):
         return False
 
 
-class Panel(Gtk.Window):
+class Panel(MorePages, Gtk.Window):
     def __init__(self, app) -> None:
         super().__init__(title="Clawd · Centro de mando")
         self.app = app
@@ -278,9 +280,20 @@ class Panel(Gtk.Window):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.nav: dict[str, tuple[Gtk.Button, Gtk.Label]] = {}
         pages = [("overview", "Resumen", self._build_overview), ("sessions", "Sesiones", self._build_sessions),
-                 ("agent", "Agente", self._build_agent), ("activity", "Actividad", self._build_activity),
+                 ("agent", "Agente", self._build_agent), ("council", "Consejo", self._build_council),
+                 ("guard", "Guardián", self._build_guard), None,
+                 ("extensions", "Extensiones", self._build_extensions), ("models", "Modelos", self._build_models),
+                 ("activity", "Actividad", self._build_activity), None,
+                 ("welcome", "Bienvenida", self._build_welcome), ("tutorial", "Tutorial", self._build_tutorial),
                  ("settings", "Ajustes", self._build_settings)]
-        for key, title, build in pages:
+        for entry in pages:
+            if entry is None:
+                sep = Gtk.Separator()
+                sep.set_margin_top(6)
+                sep.set_margin_bottom(6)
+                side.pack_start(sep, False, False, 0)
+                continue
+            key, title, build = entry
             btn = Gtk.Button()
             btn.get_style_context().add_class("navbtn")
             btn.set_can_focus(False)
@@ -300,7 +313,7 @@ class Panel(Gtk.Window):
         side.pack_end(label(f"v{__version__} · local, sin telemetría", "ver"), False, False, 0)
         root.pack_start(side, False, False, 0)
         root.pack_start(self.stack, True, True, 0)
-        self.show_page("overview")
+        self.show_page("welcome" if not app.cfg.get("setup_done") else "overview")
         self.connect("delete-event", self._on_close)
         self.refresh()
         self._timer = GLib.timeout_add(1000, self._tick)
@@ -313,6 +326,7 @@ class Panel(Gtk.Window):
             (ctx.add_class if k == key else ctx.remove_class)("active")
         if focus and key == "agent":
             self.prompt_view.grab_focus()
+        self._on_show(key)
 
     def _on_close(self, *_a) -> bool:
         self.hide()
@@ -588,6 +602,11 @@ class Panel(Gtk.Window):
         self.when_combo.append("reset", "Al reiniciarse el límite")
         self.when_combo.set_active_id("now")
         grid.attach(self.when_combo, 3, 3, 1, 1)
+        grid.attach(label("Consejo", "small", "muted"), 0, 4, 1, 1)
+        self.council_sw = Gtk.Switch(active=bool(self.app.cfg.get("council_tasks")), halign=Gtk.Align.START)
+        grid.attach(self.council_sw, 1, 4, 1, 1)
+        grid.attach(label("Varias IA gratis planifican antes y revisan el diff al final (no gasta tu límite).",
+                          "small", "muted", wrap=True), 2, 4, 2, 1)
         form.pack_start(grid, False, False, 0)
 
         actions = Gtk.Box(spacing=10)
@@ -621,7 +640,8 @@ class Panel(Gtk.Window):
         folder = self.folder_btn.get_filename() or ""
         task = Task(prompt=prompt, cwd=folder, mode=self.mode_combo.get_active_id() or "edit",
                     model=self.model_combo.get_active_id() or "", budget=self.budget.get_value() or None,
-                    branch=self.branch_sw.get_active(), schedule=self.when_combo.get_active_id() or "now")
+                    branch=self.branch_sw.get_active(), schedule=self.when_combo.get_active_id() or "now",
+                    council=self.council_sw.get_active())
         try:
             self.app.queue.add(task)
         except ValueError as exc:
@@ -684,6 +704,8 @@ class Panel(Gtk.Window):
         head.pack_start(label(MODE_TEXT.get(t.mode, t.mode), "chip"), False, False, 0)
         if t.model:
             head.pack_start(label(t.model, "chip"), False, False, 0)
+        if t.council:
+            head.pack_start(label("◈ Consejo", "chip"), False, False, 0)
         if t.branch_name:
             chip = label("⑂ " + t.branch_name, "chip", ellipsize=True)
             chip.set_max_width_chars(34)
@@ -707,7 +729,8 @@ class Panel(Gtk.Window):
         log = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         icons = {"text": ("✻", C["orange"]), "tool": ("›", C["blue"]), "error": ("✗", C["red"]),
                  "deny": ("⦸", C["yellow"]), "done": ("✓", C["green"]), "info": ("·", C["muted"]),
-                 "init": ("·", C["muted"]), "warn": ("!", C["yellow"]), "raw": ("·", C["muted"])}
+                 "init": ("·", C["muted"]), "warn": ("!", C["yellow"]), "raw": ("·", C["muted"]),
+                 "consejo": ("◈", C["orange2"])}
         for e in t.log[-60:]:
             ic, col = icons.get(e["kind"], ("·", C["muted"]))
             row = Gtk.Box(spacing=8)
@@ -723,6 +746,9 @@ class Panel(Gtk.Window):
             self.task_detail.pack_start(Gtk.Separator(), False, False, 4)
             self.task_detail.pack_start(label("RESULTADO", "h2"), False, False, 0)
             self.task_detail.pack_start(label(t.result, wrap=True, selectable=True), False, False, 0)
+        if t.review:
+            self.task_detail.pack_start(label("REVISIÓN DEL CONSEJO", "h2"), False, False, 0)
+            self.task_detail.pack_start(label(t.review, "small", wrap=True, selectable=True), False, False, 0)
         if t.error:
             self.task_detail.pack_start(label(t.error, "small", wrap=True, selectable=True), False, False, 0)
         if t.diffstat:
@@ -899,10 +925,13 @@ class Panel(Gtk.Window):
         self._refresh_agent()
         self._refresh_activity(snap)
         self._refresh_settings()
+        self._refresh_guard(snap)
         t = snap["totals"]
         need = t["waiting"] + len(snap["pending"])
         running = sum(1 for x in self.app.queue.tasks if x.status in ("running", "queued"))
-        for key, count in (("overview", need), ("sessions", len(snap["sessions"])), ("agent", running)):
+        blocked = (snap.get("guard") or {}).get("stats", {}).get("deny", 0)
+        for key, count in (("overview", need), ("sessions", len(snap["sessions"])), ("agent", running),
+                           ("guard", blocked)):
             badge = self.nav[key][1]
             badge.set_text(str(count))
             badge.set_visible(count > 0)

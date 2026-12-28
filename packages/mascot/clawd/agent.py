@@ -9,6 +9,8 @@ para mostrar el progreso en vivo. Pensado para trabajo real:
 - rama git aparte para revisar el diff antes de mezclar
 - programar para "cuando se reinicie el límite de 5 horas"
 - historial persistente en ~/.local/share/clawd/tasks.json
+- modo Consejo: antes de correr, varias IA proponen un plan; al terminar,
+  revisan el diff y dan un veredicto (con modelos gratuitos: no gasta tu límite)
 """
 from __future__ import annotations
 
@@ -63,6 +65,9 @@ class Task:
     branch_name: str = ""
     diffstat: str = ""
     denials: int = 0
+    council: bool = False
+    council_plan: str = ""
+    review: str = ""
 
     @property
     def title(self) -> str:
@@ -81,7 +86,11 @@ def slug(text: str) -> str:
 
 def build_command(task: Task, claude: str) -> list[str]:
     mode = MODES.get(task.mode, MODES["edit"])[0]
-    cmd = [claude, "-p", task.prompt, "--output-format", "stream-json", "--verbose",
+    prompt = task.prompt
+    if task.council_plan:
+        prompt += ("\n\nUn consejo de revisores propuso este plan. Úsalo como guía, corrígelo si ves algo mejor:\n"
+                   + task.council_plan)
+    cmd = [claude, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--permission-mode", mode, "--append-system-prompt", SYSTEM_NOTE,
            "--name", f"clawd: {task.title}"]
     if task.model:
@@ -130,7 +139,7 @@ def parse_event(line: str) -> list[tuple[str, str]] | dict | None:
 class TaskQueue:
     def __init__(self, on_change: Callable[[Task], None] | None = None,
                  can_run_reset: Callable[[], bool] | None = None,
-                 claude: str | None = None, path: Path | None = None) -> None:
+                 claude: str | None = None, path: Path | None = None, council=None) -> None:
         self.path = path or DATA / "tasks.json"
         self.claude = claude or os.environ.get("CLAWD_CLAUDE") or shutil.which("claude") or ""
         self.on_change = on_change or (lambda _t: None)
@@ -141,6 +150,7 @@ class TaskQueue:
         self._lock = threading.RLock()
         self._wake = threading.Event()
         self._stop = False
+        self._council = council      # inyectable en tests; por defecto clawd.council
         self.load()
 
     # ----- persistencia
@@ -198,7 +208,7 @@ class TaskQueue:
         if not t:
             return None
         return self.add(Task(prompt=t.prompt, cwd=t.cwd, mode=t.mode, model=t.model,
-                             budget=t.budget, branch=t.branch))
+                             budget=t.budget, branch=t.branch, council=t.council))
 
     def remove(self, task_id: str) -> None:
         with self._lock:
@@ -249,6 +259,41 @@ class TaskQueue:
         except (OSError, subprocess.TimeoutExpired):
             return ""
 
+    # ----- consejo
+    def _council_mod(self):
+        if self._council is None:
+            from . import council
+            self._council = council
+        return self._council
+
+    def _council_plan(self, task: Task) -> None:
+        C = self._council_mod()
+        members = C.pick_members()
+        if len(members) < 2:
+            self._log(task, "warn", "Consejo omitido: " + C.NEEDS_MORE)
+            return
+        self._log(task, "consejo", f"El Consejo ({len(members)} modelos) está preparando un plan…")
+        files = self._git(task, "ls-files") or ""
+        out = C.plan(task.prompt, "\n".join(files.splitlines()[:200]), members)
+        if out.get("synthesis"):
+            task.council_plan = C.sections(out["synthesis"]).get("RESPUESTA") or out["synthesis"]
+            self._log(task, "consejo", "Plan del Consejo: " + short(task.council_plan, 400))
+        else:
+            self._log(task, "warn", "El Consejo no respondió: " + short(out.get("error", ""), 200))
+
+    def _council_review(self, task: Task) -> None:
+        C = self._council_mod()
+        members = C.pick_members()
+        if len(members) < 2:
+            return
+        self._log(task, "consejo", "El Consejo está revisando el resultado…")
+        diff = self._git(task, "diff", "HEAD") or ""
+        out = C.review(task.prompt, task.result, diff, members)
+        if out.get("synthesis"):
+            task.review = out["synthesis"]
+            verdict = next((ln for ln in task.review.splitlines() if "VEREDICTO" in ln.upper()), "")
+            self._log(task, "consejo", "Revisión: " + short(verdict or task.review, 300))
+
     def run(self, task: Task) -> Task:
         if not self.claude:
             task.status, task.error = "failed", "No encontré el comando `claude`. Instala Claude Code primero."
@@ -263,6 +308,8 @@ class TaskQueue:
             if self._git(task, "switch", "-c", name) is not None and self._git(task, "branch", "--show-current") == name:
                 task.branch_name = name
                 self._log(task, "info", f"Rama nueva: {name}")
+        if task.council:
+            self._council_plan(task)
         try:
             self._proc = subprocess.Popen(build_command(task, self.claude), cwd=task.cwd, stdout=subprocess.PIPE,
                                           stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True,
@@ -287,6 +334,9 @@ class TaskQueue:
                     self._log(task, kind, text)
         self._proc.wait()
         stderr = (self._proc.stderr.read() if self._proc.stderr else "") or ""
+        for pipe in (self._proc.stdout, self._proc.stderr):
+            if pipe:
+                pipe.close()
         code = self._proc.returncode
         self._proc = None
         task.finished = time.time()
@@ -306,6 +356,8 @@ class TaskQueue:
             untracked = self._git(task, "ls-files", "--others", "--exclude-standard")
             if untracked:
                 task.diffstat += f"\n{len(untracked.splitlines())} archivo(s) nuevo(s)"
+        if task.council and task.status == "done":
+            self._council_review(task)
         self._log(task, "done" if task.status == "done" else "error",
                   {"done": "Tarea terminada", "failed": "La tarea falló", "cancelled": "Cancelada"}[task.status])
         self._current = None

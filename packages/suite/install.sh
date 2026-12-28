@@ -68,7 +68,7 @@ pkg_names() {
 have_deps() { python3 -c "import gi,cairo" >/dev/null 2>&1; }
 install_deps() {
   local pm; pm=$(detect_pm); [ -z "$pm" ] && { info "Instala a mano: python-gobject, python-cairo, gtk3, xprintidle, playerctl, imagemagick."; return 1; }
-  confirm "Instalo las dependencias con $pm?" || return 1
+  [ "${AUTO:-0}" = 1 ] || confirm "Instalo las dependencias con $pm?" || return 1
   local pkgs; pkgs=$(pkg_names)
   case "$pm" in
     pacman) spin "Instalando dependencias…" sudo pacman -S --needed --noconfirm $pkgs ;;
@@ -149,6 +149,7 @@ install_files() {
   mkdir -p "$BIN_DIR" "$UNIT_DIR" "$AUTOSTART_DIR" "$APP_DIR"
   rm -rf "$APP_DIR/clawd"
   cp -r "$MASCOT_SRC/clawd" "$APP_DIR/"
+  rm -rf "$APP_DIR/skills"; [ -d "$MASCOT_SRC/skills" ] && cp -r "$MASCOT_SRC/skills" "$APP_DIR/"
   find "$APP_DIR" -name __pycache__ -prune -exec rm -rf {} +
   install -m 755 "$MASCOT_SRC/claude-mascot.py" "$APP"
   [ -f "$MASCOT_SRC/clawd-official.png" ] && install -m 644 "$MASCOT_SRC/clawd-official.png" "$APP_DIR/"
@@ -181,7 +182,7 @@ EOF
   mkdir -p "$HOME/.config/clawd"
   [ -f "$HOME/.config/clawd/profile.env" ] || cat > "$HOME/.config/clawd/profile.env" <<EOF
 MASCOT_OLLAMA_MODEL=$model
-MASCOT_API=ollama
+MASCOT_API=auto
 EOF
   cat > "$AUTOSTART_DIR/claude-mascot.desktop" <<EOF
 [Desktop Entry]
@@ -234,8 +235,11 @@ start_app() {
   sleep 1
   if systemctl --user is-active claude-mascot.service >/dev/null 2>&1; then
     pause_ok "Clawd está corriendo. Clic: Centro de mando · clic derecho: menú."
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+    (nohup /usr/bin/python3 "$APP" >/dev/null 2>&1 &)
+    pause_ok "Clawd está corriendo (sin systemd). Clic: Centro de mando · clic derecho: menú."
   else
-    info "No arrancó. Revisa: systemctl --user status claude-mascot"
+    info "No hay sesión gráfica en esta terminal. Abre Clawd desde tu escritorio con: clawd"
   fi
 }
 
@@ -280,7 +284,33 @@ do_uninstall() {
   pause_ok "Desinstalado."
 }
 
+# ---------- un clic ----------
+quick_install() {
+  title "Clawd · copiloto de escritorio para Claude Code"
+  info "Instalo Clawd, la conecto con Claude Code, activo el Guardián, elijo el mejor modelo gratis"
+  info "para tu equipo e instalo skills y plugins esenciales. Puedes deshacerlo con: ./install.sh --uninstall"
+  if [ "${YES:-0}" != 1 ]; then
+    if [ -t 0 ]; then read -rp "¿Instalar todo? [S/n] " a; else a="s"; fi
+    [[ -z "$a" || "$a" =~ ^[sSyY] ]] || { info "Cancelado. Usa ./install.sh --menu para elegir paso a paso."; return 0; }
+  fi
+  AUTO=1
+  have_deps || install_deps || { info "Faltan dependencias de GTK para Python. Instálalas y vuelve a correr ./install.sh"; return 1; }
+  info "Copiando archivos…"; install_files
+  pause_ok "Archivos en $APP_DIR (lanzador: $LAUNCHER)"
+  /usr/bin/python3 "$APP" setup --auto --plugins
+  start_app
+  have_ollama || info "Opcional: instala Ollama (https://ollama.com) para un cerebro privado y sin internet. Clawd te sugiere el modelo según tu RAM en Modelos."
+  info "Siguiente: clic en Clawd para abrir el Centro de mando. La primera vez se abre el tutorial."
+}
+
 main() {
+  case "${1:-}" in
+    --menu) shift ;;
+    --uninstall) do_uninstall; return ;;
+    -y|--yes) YES=1 quick_install; return ;;
+    -h|--help) echo "Uso: ./install.sh [--yes] [--menu] [--uninstall]"; return ;;
+    *) quick_install; return ;;
+  esac
   while true; do
     title "Clawd · mascota de escritorio de Claude Code"
     local choice

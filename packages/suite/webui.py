@@ -140,6 +140,9 @@ def install_files(model: str, api: str = "ollama") -> str:
     APP_DIR.mkdir(parents=True, exist_ok=True)
     shutil.rmtree(APP_DIR / "clawd", ignore_errors=True)
     shutil.copytree(MASCOT_DIR / "clawd", APP_DIR / "clawd", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.rmtree(APP_DIR / "skills", ignore_errors=True)
+    if (MASCOT_DIR / "skills").is_dir():
+        shutil.copytree(MASCOT_DIR / "skills", APP_DIR / "skills")
     shutil.copy2(MASCOT_DIR / "claude-mascot.py", APP)
     if (MASCOT_DIR / "clawd-official.png").exists():
         shutil.copy2(MASCOT_DIR / "clawd-official.png", APP_DIR / "clawd-official.png")

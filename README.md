@@ -1,6 +1,12 @@
 # Clawd Desktop
 
-**El copiloto de escritorio para Claude Code.** Clawd, la mascota de Claude Code, vive sobre tus ventanas y vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, proyecta cuándo vas a chocar con el límite de 5 horas y lanza tareas como agente independiente en su propia rama de git.
+**El copiloto de escritorio para Claude Code.** Clawd, la mascota de Claude Code, vive sobre tus ventanas y vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, bloquea los comandos catastróficos, proyecta cuándo vas a chocar con el límite de 5 horas, lanza tareas como agente independiente en su propia rama de git y convoca un Consejo de varias IA gratuitas para decidir mejor.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
+```
+
+Un comando, una pregunta, y queda todo configurado: Claude Code conectado, Guardián activo, el mejor modelo gratis para tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos.
 
 ![Centro de mando](docs/screenshots/panel-overview.png)
 
@@ -20,11 +26,25 @@ Quien usa Claude Code todo el día conoce estos dolores:
 | Retomar una sesión vieja sale caro | Aviso del costo estimado al retomar |
 | Quieres delegar una tarea y seguir con lo tuyo | **Agente**: `claude -p` en segundo plano, en una rama `clawd/...`, con tope de gasto y modos plan / editar / automático |
 | Se te acabó el límite y la tarea queda a medias | Cola **"cuando se reinicie el límite"**: la tarea parte sola al reinicio |
+| Modo automático y miedo a un `rm -rf ~` | **Guardián**: hook PreToolUse que bloquea lo catastrófico y pregunta por lo riesgoso, aunque Claude esté en `auto` o `bypassPermissions` |
+| Una sola IA puede equivocarse en decisiones grandes | **Consejo**: varios modelos opinan por separado y una presidenta sintetiza en qué coinciden y en qué no |
+| Configurar MCP, plugins y skills es tedioso | **Extensiones**: paquetes con un clic (Esencial, Equipo, Seguridad, Web, Super poder) y 7 skills en español |
+| No quieres pagar otra API | **Modelos**: 11 proveedores gratuitos o locales; Clawd elige el mejor y cae al siguiente si uno falla |
 
 ## Capturas
 
+Antes y después: v3 (mascota con chat), v4 (Centro de mando) y v5 (un clic, Guardián, Consejo, Modelos y Extensiones). Detalle en [docs/COMPARACION.md](docs/COMPARACION.md).
+
+![Comparación](docs/screenshots/comparacion.png)
+
 | | |
 |---|---|
+| ![Bienvenida](docs/screenshots/panel-welcome.png) | ![Tutorial](docs/screenshots/panel-tutorial.png) |
+| Configuración en un clic con el estado de tu equipo | Tutorial de 8 pasos, cada uno se prueba en vivo |
+| ![Consejo](docs/screenshots/panel-council.png) | ![Guardián](docs/screenshots/panel-guard.png) |
+| Varias IA opinan y una presidenta sintetiza | Niveles de protección y bloqueos recientes |
+| ![Modelos](docs/screenshots/panel-models.png) | ![Extensiones](docs/screenshots/panel-extensions.png) |
+| Modelos recomendados para tu equipo, gratis | Plugins, MCP y skills por paquetes |
 | ![Permiso](docs/screenshots/pet-permission.png) | ![Sesiones](docs/screenshots/panel-sessions.png) |
 | Clawd pide permiso por Claude, con el riesgo a la vista | Todas tus sesiones en un vistazo |
 | ![Agente](docs/screenshots/panel-agent.png) | ![Actividad](docs/screenshots/panel-activity.png) |
@@ -35,18 +55,18 @@ Quien usa Claude Code todo el día conoce estos dolores:
 ## Inicio rápido
 
 ```bash
-git clone https://github.com/Adriyache32/clawd-desktop
-cd clawd-desktop/packages/suite
-./install.sh          # menú: Instalar todo
+curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
 ```
 
-El instalador:
+O desde el repo: `cd packages/suite && ./install.sh` (agrega `--yes` para no responder nada, `--menu` para el menú clásico, `--uninstall` para quitarlo).
+
+El instalador hace todo solo:
 
 1. Instala las dependencias (GTK 3, PyGObject, pycairo) con `pacman`, `apt` o `dnf`.
-2. Copia Clawd a `~/.local/share/clawd/app` y crea el comando `clawd`.
-3. Si tienes Claude Code, ofrece **conectarlo** (hooks + statusline). Respalda tu `settings.json` antes de tocarlo.
-4. Deja Clawd como servicio de usuario con arranque automático.
-5. Opcional: Ollama para conversar con Clawd sin internet, y LobeChat.
+2. Copia Clawd a `~/.local/share/clawd/app`, crea el comando `clawd` y copia las skills.
+3. Ejecuta `clawd setup --auto --plugins`: conecta Claude Code (respaldando `settings.json`), activa el Guardián en nivel vigilante, elige el mejor modelo disponible e instala las skills y los plugins Esenciales.
+4. Deja Clawd como servicio de usuario con arranque automático (o la inicia en segundo plano si no hay systemd).
+5. Al abrirla por primera vez aparece la Bienvenida y luego el Tutorial.
 
 Si ya tienes Clawd instalada:
 
@@ -57,6 +77,12 @@ clawd status                # qué ve Clawd ahora mismo
 clawd demo                  # simula una sesión sin gastar tokens
 clawd --panel               # abre el Centro de mando
 clawd uninstall             # desconecta y deja tu configuración como estaba
+clawd setup --auto          # configuración de un clic
+clawd models                # modelos recomendados para tu equipo
+clawd key groq gsk_...      # guarda una clave gratis (archivo 0600)
+clawd consejo "¿SQLite o Postgres?"
+clawd ext pack esencial     # instala un paquete de plugins
+clawd super on              # modo super poder (reversible con off)
 ```
 
 Reinicia tus sesiones de Claude Code después de conectar.
@@ -83,7 +109,12 @@ Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nue
 | Resumen | Límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
 | Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
 | Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
+| Consejo | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
+| Guardián | Nivel de protección, modo super poder, probador de comandos y bloqueos recientes |
+| Extensiones | Paquetes de plugins, catálogo, servidores MCP y skills |
+| Modelos | Cerebro actual, recomendados para tu RAM y claves, proveedores gratuitos |
 | Actividad | Línea de tiempo de herramientas, errores, permisos y compactaciones |
+| Bienvenida y Tutorial | Configuración en un clic y 8 pasos guiados |
 | Ajustes | Conexión con Claude Code, avisos, sonidos, umbrales y privacidad |
 
 ## Agente independiente
@@ -93,7 +124,36 @@ Una tarea del agente es una sesión de Claude Code sin terminal:
 - Corre `claude -p` con `--permission-mode plan|acceptEdits|auto`, `--max-budget-usd` y tu modelo.
 - Si la carpeta es un repo git, crea la rama `clawd/<tarea>-<id>` para que nada toque tu rama de trabajo.
 - Al terminar guarda resultado, costo y diffstat. Puedes repetirla, cancelarla o continuarla en la terminal con `claude --resume`.
+- Con el interruptor **Consejo**, varios modelos planifican antes de que Claude empiece y revisan el diff al terminar.
 - Desde el chat de la mascota: `! agrega tests para src/cart.ts`.
+
+## Guardián
+
+Un hook `PreToolUse` que responde en unos 60 ms y funciona aunque Claude esté en modo automático:
+
+| Nivel | Bloquea | Pregunta |
+|---|---|---|
+| Apagado | Nada | Nada |
+| Vigilante (por defecto) | Lo catastrófico (`rm -rf ~`, `mkfs`, `dd` a un disco, fork bombs, `push --force` a main) | Lo riesgoso: `sudo`, `curl \| sh`, leer `.env` o claves, `git reset --hard`... |
+| Estricto | Lo catastrófico y lo riesgoso | Cualquier comando que no reconozca como seguro |
+
+El **modo super poder** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión del Consejo, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
+
+## Consejo
+
+Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de proveedores distintos, cada uno responde sin ver a los demás y una presidenta escribe la síntesis con coincidencias, diferencias y nivel de confianza. Úsalo desde el panel, con `consejo: <pregunta>` en el chat o con `clawd consejo`.
+
+## Extensiones
+
+| Paquete | Qué trae |
+|---|---|
+| Esencial | superpowers, context7, claude-md-management, commit-commands |
+| Equipo | feature-dev, pr-review-toolkit, github |
+| Seguridad | security-guidance |
+| Web | playwright, frontend-design |
+| Super poder | lo recomendado de todos |
+
+Además, servidores MCP con un clic y 7 skills en español: revisión de código, tests primero, commit y PR, auditoría de seguridad, explicar código, depurar un bug y traspaso de sesión.
 
 ## Privacidad y seguridad
 
@@ -124,9 +184,27 @@ Escribe en la barra bajo Clawd:
 | `! <tarea>` | Lanza la tarea con el agente de Claude Code (o OpenCode si no hay `claude`) |
 | `abre youtube`, `abre la terminal`, `busca <tema>` | Abre apps o busca en el navegador |
 | `sube el volumen`, `captura`, `bloquea`, `calla`, `habla` | Atajos del sistema |
-| Cualquier pregunta | Responde el modelo local (Ollama) |
+| `consejo: <pregunta>` | Convoca al Consejo |
+| `modelos`, `guardián`, `extensiones`, `tutorial`, `super poder` | Abre esa sección o alterna el modo |
+| Cualquier pregunta | Responde el mejor modelo disponible |
 
 ## Modelos
+
+Clawd no depende de un solo proveedor. Prueba en orden el cerebro que elegiste, Ollama local (si lo prefieres), y los proveedores gratuitos con clave guardada; si no hay ninguna, usa Pollinations, que no pide cuenta.
+
+| Proveedor | Costo | Clave |
+|---|---|---|
+| Ollama | gratis, en tu PC | no |
+| Google AI Studio (Gemini) | gratis con límites | `GEMINI_API_KEY` |
+| Groq | gratis con límites | `GROQ_API_KEY` |
+| OpenRouter (modelos `:free`) | gratis, unas 50 peticiones al día sin crédito ([límites](https://openrouter.ai/docs/api_reference/limits)) | `OPENROUTER_API_KEY` |
+| Cerebras, Mistral, Cohere, Z.ai, NVIDIA NIM | planes gratuitos | su variable o `clawd key` |
+| Pollinations | gratis, sin cuenta | no |
+| Claude (tu Claude Code) | tu plan | no |
+
+Las claves se guardan en `~/.config/clawd/keys.json` con permisos 0600. Los límites gratuitos cambian seguido; revisa la [colección de modelos gratis de OpenRouter](https://openrouter.ai/collections/free-models).
+
+### Modelos locales
 
 El instalador recomienda uno según tu RAM. Cualquier otro modelo de Ollama también sirve: elige **Otro** y escribe su nombre.
 
@@ -191,7 +269,7 @@ Todo se ajusta con variables de entorno o en `~/.config/clawd/profile.env`. Los 
 | Variable | Por defecto | Para qué |
 |---|---|---|
 | `MASCOT_OLLAMA_MODEL` | `qwen2.5:1.5b` | Modelo que usa |
-| `MASCOT_API` | `auto` | `ollama`, `nvidia` o `auto` |
+| `MASCOT_API` | `auto` | `auto` (cadena de proveedores), `ollama` o `nvidia` (modo antiguo) |
 | `MASCOT_OLLAMA` | `http://localhost:11434` | Dirección de Ollama |
 | `MASCOT_RAM_GUARD` | `on` | Regulador de RAM |
 | `MASCOT_TTS` | `auto` | `auto`, `eleven`, `piper`, `pocket`, `espeak` u `off` |
@@ -204,7 +282,9 @@ Todo se ajusta con variables de entorno o en `~/.config/clawd/profile.env`. Los 
 | Ruta | Qué es |
 |---|---|
 | [`packages/mascot/claude-mascot.py`](packages/mascot/claude-mascot.py) | La mascota (GTK 3 + cairo) |
-| [`packages/mascot/clawd/`](packages/mascot/clawd) | `core` (estado y alertas), `bridge` (hooks y statusline), `ipc`, `agent`, `panel`, `notify` |
+| [`packages/mascot/clawd/`](packages/mascot/clawd) | `core` (estado y alertas), `bridge` (hooks, statusline y CLI), `ipc`, `agent`, `guard`, `providers`, `council`, `extensions`, `onboarding`, `panel`, `panel_more`, `notify` |
+| [`packages/mascot/skills/`](packages/mascot/skills) | Skills en español para Claude Code |
+| [`get.sh`](get.sh) | Instalación en una línea |
 | [`packages/mascot/tests/`](packages/mascot/tests) | Tests sin GTK, con un `claude` falso |
 | [`packages/suite`](packages/suite) | Instalador de terminal, instalador web opcional y LobeChat |
 | [`packages/normal`](packages/normal), [`packages/optimized`](packages/optimized) | Perfiles de configuración |

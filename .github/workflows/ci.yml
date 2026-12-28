@@ -17,7 +17,7 @@ jobs:
         run: python -m py_compile packages/mascot/claude-mascot.py packages/mascot/clawd/*.py packages/suite/webui.py
       - name: Pyflakes
         run: pip install pyflakes && python -m pyflakes packages/mascot/clawd packages/mascot/claude-mascot.py packages/suite/webui.py
-      - name: Tests (núcleo, bridge, agente)
+      - name: Tests v5 (núcleo, bridge, agente, guardián, consejo, modelos)
         run: python -m unittest discover -s packages/mascot/tests -v
       - name: Scripts de shell sin errores de sintaxis
         run: for f in packages/*/*.sh; do bash -n "$f"; done

@@ -42,9 +42,9 @@
 <div class="wrap">
   <header>
     <div>
-      <div class="eyebrow">Clawd Desktop 4.0 · Linux</div>
+      <div class="eyebrow">Clawd Desktop 5.0 · Linux</div>
       <h1>El copiloto de escritorio para Claude Code.</h1>
-      <p class="lead">Clawd vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, proyecta cuándo chocarás con el límite y trabaja como agente independiente en su propia rama de git.</p>
+      <p class="lead">Clawd vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, proyecta cuándo chocarás con el límite, bloquea lo peligroso con el Guardián, convoca un Consejo de IA gratuitas y trabaja como agente independiente en su propia rama de git. Se configura sola en un clic.</p>
       <div class="cta">
         <a class="btn p" href="https://github.com/Adriyache32/clawd-desktop#inicio-rápido">Instalar</a>
         <a class="btn s" href="https://github.com/Adriyache32/clawd-desktop">Ver en GitHub</a>
@@ -78,12 +78,11 @@
   </section>
 
   <section>
-    <h2>En dos comandos</h2>
-<pre>git clone https://github.com/Adriyache32/clawd-desktop
-cd clawd-desktop/packages/suite && ./install.sh
+    <h2>En un comando</h2>
+<pre>curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
 
-clawd install --approvals   # conecta Claude Code
-clawd demo                  # pruébala sin gastar tokens</pre>
+clawd demo                  # pruébala sin gastar tokens
+clawd consejo "¿SQLite o Postgres?"</pre>
     <p class="flow">Claude Code → hooks + statusline → socket Unix 0600 → Clawd · Clawd → claude -p → rama clawd/…</p>
   </section>
 

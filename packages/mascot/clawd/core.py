@@ -298,6 +298,8 @@ class Hub:
         self._fired: set = set()
         self.last_error_at = float("-inf")
         self.last_done_at = float("-inf")
+        self.guard_stats = {"deny": 0, "ask": 0, "allow": 0}
+        self.guard_log: deque[dict] = deque(maxlen=60)
 
     # ----- entradas
     def apply(self, msg: dict, now: float | None = None) -> list[Alert]:
@@ -308,6 +310,29 @@ class Hub:
             return self._status(data, now)
         if kind == "hook":
             return self._hook(data, now)
+        if kind == "guard":
+            return self._guard(data, now)
+        return []
+
+    def _guard(self, data: dict, now: float) -> list[Alert]:
+        decision = data.get("decision")
+        if decision not in self.guard_stats:
+            return []
+        self.guard_stats[decision] += 1
+        s = self._session(data, now)
+        tool = data.get("tool", "")
+        detail = tool_detail(tool, data.get("input"))
+        reason = data.get("reason", "")
+        self.guard_log.append({"ts": now, "decision": decision, "tool": tool, "detail": detail,
+                               "reason": reason, "project": s.project})
+        if decision == "allow":
+            return []      # Super poder: silencioso, solo cuenta
+        icon = "🛡" if decision == "deny" else "?"
+        self._log(s, icon, f"Guardián {'bloqueó' if decision == 'deny' else 'pidió confirmar'} {tool} {detail}: {reason}",
+                  now, "crit" if decision == "deny" else "warn")
+        if decision == "deny":
+            return self._emit(Alert("crit", f"Guardián bloqueó {tool} en {s.project}", f"{detail} · {reason}",
+                                    kind="guard", session_id=s.id, sound=True, desktop=True))
         return []
 
     def _session(self, data: dict, now: float) -> Session:
@@ -637,6 +662,7 @@ class Hub:
             "timeline": list(self.timeline)[-120:],
             "alerts": [a.to_dict() for a in list(self.alerts)[-30:]],
             "pending": list(self.pending.values()),
+            "guard": {"stats": dict(self.guard_stats), "log": list(self.guard_log)[-40:]},
             "totals": {
                 "cost": round(sum(s.cost for s in self.sessions.values()), 4),
                 "lines_add": sum(s.lines_add for s in self.sessions.values()),

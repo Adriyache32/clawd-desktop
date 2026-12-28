@@ -3,11 +3,19 @@
 
 Uso:
   clawd-bridge hook             # lo llama Claude Code en cada hook (JSON por stdin)
+  clawd-bridge guard            # Guardián: hook PreToolUse síncrono (bloquea / pregunta / aprueba)
   clawd-bridge statusline       # statusline de Claude Code (JSON por stdin)
   clawd-bridge install [--approvals] [--no-statusline]
   clawd-bridge uninstall
   clawd-bridge status
   clawd-bridge demo             # envía eventos de ejemplo a la mascota
+  clawd-bridge setup [--auto] [--plugins]   # detecta tu equipo y deja todo listo
+  clawd-bridge models           # modelos recomendados (locales y gratis en la nube)
+  clawd-bridge key <proveedor> <clave>      # guarda una clave gratis (0600)
+  clawd-bridge council "<pregunta>"         # varias IA opinan y una sintetiza
+  clawd-bridge ext              # plugins, servidores MCP y skills instalados
+  clawd-bridge ext pack <esencial|equipo|seguridad|web|super>
+  clawd-bridge super on|off     # modo Super poder
 
 Reglas de oro: es rápido, solo usa la biblioteca estándar y NUNCA rompe Claude
 Code. Si la mascota no está abierta, los eventos se descartan en silencio y la
@@ -123,6 +131,24 @@ def cmd_hook() -> int:
     return 0
 
 
+def cmd_guard() -> int:
+    """Hook PreToolUse síncrono. Lee el nivel en cada llamada: cambiarlo no exige reinstalar."""
+    from clawd import guard
+    data = _read_stdin()
+    cfg = load_config()
+    decision, reason = guard.evaluate(data.get("tool_name", ""), data.get("tool_input"), data.get("cwd"),
+                                      level=cfg.get("guard_level", guard.DEFAULT_LEVEL),
+                                      super_power=bool(cfg.get("super_power")),
+                                      extra_block=cfg.get("guard_block") or [])
+    out = guard.hook_output(decision, reason)
+    if out:
+        sys.stdout.write(json.dumps(out))
+        ipc.send({"kind": "guard", "data": {"decision": decision, "reason": reason, "tool": data.get("tool_name", ""),
+                                            "input": data.get("tool_input"), "session_id": data.get("session_id"),
+                                            "cwd": data.get("cwd")}}, timeout=0.3)
+    return 0
+
+
 def permission_output(reply: dict | None, data: dict) -> dict | None:
     """Traduce la respuesta de la burbuja al formato oficial de PermissionRequest.
 
@@ -228,6 +254,10 @@ def install(approvals: bool = False, statusline: bool = True, settings: Path | N
     cmd = bridge_command("hook")
     for ev in events_for(claude_version()):
         hooks.setdefault(ev, []).append({"hooks": [{"type": "command", "command": cmd, "async": True, "timeout": 10}]})
+    from clawd import guard
+    hooks.setdefault("PreToolUse", []).append(
+        {"matcher": guard.MATCHER, "hooks": [{"type": "command", "command": bridge_command("guard"), "timeout": 10}]})
+    cfg.setdefault("guard_level", guard.DEFAULT_LEVEL)
     if approvals:
         wait = int(cfg.get("approval_wait", 40))
         hooks.setdefault("PermissionRequest", []).append(
@@ -303,6 +333,10 @@ def status() -> dict:
         "hooks": events,
         "statusline": _is_ours(current.get("statusLine") or {}),
         "approvals": "PermissionRequest" in events,
+        "guard": any(" guard" in str(h.get("command", "")) and _is_ours(h)
+                     for g in hooks.get("PreToolUse") or [] for h in g.get("hooks", [])),
+        "guard_level": load_config().get("guard_level", "off"),
+        "super_power": bool(load_config().get("super_power")),
         "mascot_running": bool(ipc.send({"kind": "ping"}, want_reply=True)),
         "claude": shutil.which("claude") or "",
     }
@@ -345,6 +379,74 @@ def demo() -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- v5: un clic
+
+def cli_more(sub: str, args: list[str]) -> int:
+    from clawd import council as C, extensions as X, onboarding as O, providers as P
+    cfg = load_config()
+    if sub == "setup":
+        if "--auto" not in args:
+            for ok, title, detail in O.checklist(O.detect()):
+                print(f"  {'✓' if ok else '·'} {title}: {detail}")
+            print("\nPara dejar todo listo: clawd setup --auto")
+            return 0
+        steps = O.autosetup(cfg, plugins="--plugins" in args, progress=lambda m: print("  …", m))
+        save_config({**load_config(), **cfg})
+        for ok, text in steps:
+            print(f"  {'✓' if ok else '·'} {text}")
+        return 0
+    if sub in ("models", "recommend"):
+        recs = P.recommend(prefer_local=cfg.get("prefer_local", True))
+        print("Modelos recomendados (el primero es el que usa Clawd):")
+        for i, r in enumerate(recs, 1):
+            print(f"  {i}. {P.label(r)} — {r['reason']}")
+        missing = P.suggestions()
+        if missing:
+            print("\nPara mejorar, consigue una clave gratis:")
+            for s_ in missing[:4]:
+                print(f"  · {s_['name']}: {s_.get('signup', '')}  →  clawd key {s_['provider']} <clave>")
+        return 0
+    if sub == "key":
+        if len(args) < 2 or args[0] not in P.PROVIDERS:
+            print("Uso: clawd key <proveedor> <clave>. Proveedores:", ", ".join(P.PROVIDERS))
+            return 2
+        P.save_key(args[0], args[1])
+        ok, msg = P.test(args[0])
+        print(("✓ " if ok else "✗ ") + msg)
+        return 0 if ok else 1
+    if sub in ("council", "consejo"):
+        q = " ".join(args).strip()
+        if not q:
+            print('Uso: clawd council "¿Postgres o SQLite para este proyecto?"')
+            return 2
+        def prog(kind, d):
+            if kind == "member":
+                b = d["brain"]
+                print(f"  {'✓' if d['answer'] else '✗'} {P.label(b)} ({d['seconds']} s)")
+            elif kind == "chair":
+                print(f"  … sintetiza {P.label(d['chair'])}")
+        out = C.ask(q, on_progress=prog)
+        if out.get("error"):
+            print(out["error"])
+            return 1
+        print("\n" + out["synthesis"])
+        return 0
+    if sub == "super":
+        on = (args[:1] or ["on"])[0] in ("on", "si", "sí", "1")
+        for line in O.apply_super(cfg, on):
+            print("  ·", line)
+        save_config(cfg)
+        return 0
+    if sub == "ext":
+        if args[:1] == ["pack"] and len(args) > 1:
+            for name, ok, msg in X.install_pack(args[1], progress=lambda n: print("  … instalando", n)):
+                print(f"  {'✓' if ok else '✗'} {name} {'' if ok else msg}")
+            return 0
+        print(json.dumps(X.summary(), indent=2, ensure_ascii=False))
+        return 0
+    return 2
+
+
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -355,6 +457,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_hook()
         if sub == "statusline":
             return cmd_statusline()
+        if sub == "guard":
+            return cmd_guard()
     except Exception:  # noqa: BLE001 - nunca rompemos Claude Code
         return 0
     if sub == "install":
@@ -374,6 +478,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if sub == "demo":
         return demo()
+    if sub in ("setup", "models", "recommend", "key", "council", "consejo", "ext", "super"):
+        return cli_more(sub, argv[1:])
     print(__doc__)
     return 2
 

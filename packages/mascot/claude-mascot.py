@@ -36,6 +36,7 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clawd import __version__, bridge, notify  # noqa: E402
+from clawd import providers  # noqa: E402
 from clawd.agent import Task, TaskQueue  # noqa: E402
 from clawd.core import Hub, fmt_when, short  # noqa: E402
 from clawd.ipc import Server  # noqa: E402
@@ -97,10 +98,13 @@ PHRASES = ["¡Hola! Soy Clawd.", "¿En qué te ayudo?", "¿Programamos algo?", "
 PET_PHRASES = ["¡Jeje!", "¡Eso hace cosquillas!", "¡Me moviste!", "¡Hola de nuevo!", "¡Qué lindo!"]
 SLEEP_PHRASES = ["Zzz…", "Soñando con píxeles…", "Cinco minutos más…"]
 HELP = ("Clic en mí abre el Centro de mando. Escribe uso, sesiones o panel para ver Claude Code. "
-        "Con '! tarea' se la encargo a Claude Code como agente. También: abre youtube/spotify/terminal, "
-        "busca <tema>, sube/baja volumen, captura, bloquea. Lo demás va al modelo local.")
+        "Con '! tarea' se la encargo a Claude Code como agente. 'consejo: pregunta' junta a varias IA; "
+        "'modelos', 'guardián', 'super poder' y 'tutorial' abren su página. También: abre youtube/terminal, "
+        "busca <tema>, sube/baja volumen, captura, bloquea. Lo demás va al mejor modelo disponible.")
 CFG_DEFAULTS = {"follow_claude": True, "desktop_notifications": True, "sounds": True, "speak_alerts": False,
-                "approvals": False, "approval_wait": 40, "default_mode": "edit", "default_budget": 2.0}
+                "approvals": False, "approval_wait": 40, "default_mode": "edit", "default_budget": 2.0,
+                "guard_level": "vigilante", "super_power": False, "brain": None, "prefer_local": True,
+                "council_tasks": False}
 ICON = str(Path(__file__).resolve().parent / "clawd-official.png")
 USAGE_FILE = str(HOME / ".local" / "share" / "clawd" / "usage.json")
 
@@ -232,21 +236,22 @@ def nvidia_chat(messages: list) -> str:
     return f"(NVIDIA: {last})"
 
 
-def adaptive_plan() -> tuple[str, str, int, str | None]:
+def adaptive_plan(preferred: str | None = None) -> tuple[str, str, int, str | None]:
     """Devuelve (modelo, keep_alive, num_ctx, aviso). Cuida la RAM libre."""
-    if OLLAMA_MODEL.endswith(":cloud") or is_nvidia():
-        return OLLAMA_MODEL, "5m", 4096, None  # remoto: no gasta RAM local
+    base = preferred or OLLAMA_MODEL
+    if base.endswith(":cloud") or (is_nvidia() and not preferred):
+        return base, "5m", 4096, None  # remoto: no gasta RAM local
     if not RAM_GUARD:
-        return OLLAMA_MODEL, KEEP, CTX, None  # perfil "normal": sin recortes
+        return base, KEEP, CTX, None  # perfil "normal": sin recortes
     free = free_ram_gb()
     have = installed_models()
-    chain = [OLLAMA_MODEL, "qwen2.5:1.5b", "qwen2.5:0.5b"]
+    chain = [base, "qwen2.5:1.5b", "qwen2.5:0.5b"]
 
     def first_installed(candidates):
         for m in candidates:
             if m in have:
                 return m
-        return OLLAMA_MODEL
+        return base
 
     if free < 0.7:
         return "", "0s", 0, "🛡️ RAM al límite: no cargo modelo ahora."
@@ -257,16 +262,17 @@ def adaptive_plan() -> tuple[str, str, int, str | None]:
     return first_installed(chain), KEEP, CTX, None
 
 
-def ollama_ask(prompt: str, history: list) -> str:
+def ollama_ask(prompt: str, history: list, model: str | None = None) -> str:
+    model_given = bool(model)
     messages = [{"role": "system", "content": SISTEMA}]
     for pair in EJEMPLOS:
         messages.extend(pair)
     messages.extend(history[-6:])
     messages.append({"role": "user", "content": prompt})
-    model, keep, ctx, warning = adaptive_plan()
+    model, keep, ctx, warning = adaptive_plan(model)
     if not model:
         return warning or "(modo ahorro)"
-    if is_nvidia():
+    if is_nvidia() and not model_given:
         return nvidia_chat(messages)
     payload = json.dumps({
         "model": model,
@@ -281,6 +287,52 @@ def ollama_ask(prompt: str, history: list) -> str:
         return f"{warning} {reply}" if warning else reply
     except Exception:  # noqa: BLE001
         return "(Ollama no responde)"
+
+
+_CHAIN: dict = {"at": 0.0, "chain": []}
+
+
+def brain_chain(cfg: dict) -> list[dict]:
+    """Cerebros en orden: el elegido por el usuario y después los recomendados (caché de 10 min)."""
+    if time.time() - _CHAIN["at"] > 600 or not _CHAIN["chain"]:
+        try:
+            _CHAIN["chain"] = providers.recommend(prefer_local=cfg.get("prefer_local", True))
+        except Exception:  # noqa: BLE001
+            _CHAIN["chain"] = []
+        _CHAIN["at"] = time.time()
+    chain = list(_CHAIN["chain"])
+    if cfg.get("brain"):
+        chain.insert(0, cfg["brain"])
+    return chain
+
+
+def brain_ask(prompt: str, history: list, cfg: dict) -> str:
+    """Chat de Clawd con el mejor cerebro disponible y respaldo automático.
+
+    Compatibilidad: si definiste MASCOT_API=ollama|nvidia se respeta el modo antiguo.
+    Ollama siempre pasa por el regulador de RAM (adaptive_plan)."""
+    if API == "nvidia" and not cfg.get("brain"):
+        return ollama_ask(prompt, history)
+    chain = brain_chain(cfg)
+    if not chain:
+        return ("Aún no tengo cerebro: abre Modelos en el Centro de mando y pega una clave gratis "
+                "(Google AI Studio o Groq), o instala Ollama.")
+    if chain[0]["provider"] == "ollama":
+        reply = ollama_ask(prompt, history, chain[0]["model"])
+        if not (reply.startswith("(") or "RAM al límite" in reply):
+            return reply
+        chain = [c for c in chain if c["provider"] != "ollama"]
+    messages = [{"role": "system", "content": SISTEMA}]
+    for pair in EJEMPLOS:
+        messages.extend(pair)
+    messages.extend(history[-6:])
+    messages.append({"role": "user", "content": prompt})
+    try:
+        reply, _used = providers.chat_auto(messages, [c for c in chain if c["provider"] != "ollama"],
+                                           max_tokens=220, timeout=60)
+        return (reply.strip() or "(nada)")[:500]
+    except providers.ProviderError as exc:
+        return f"No pude pensar: {exc}"
 
 
 def agent_ask(prompt: str) -> str:
@@ -545,7 +597,7 @@ class Clawd(Gtk.Window):
         kind = msg.get("kind")
         if kind == "ping":
             return {"ok": True, "version": __version__}
-        if kind in ("hook", "status"):
+        if kind in ("hook", "status", "guard"):
             GLib.idle_add(self._apply, msg)
             return None
         if kind == "permission":
@@ -983,6 +1035,14 @@ class Clawd(Gtk.Window):
         items = [("Centro de mando", lambda: self.open_panel()),
                  ("Nueva tarea para Claude…", lambda: self.open_panel("agent")),
                  ("Sesiones de Claude Code", lambda: self.open_panel("sessions")),
+                 ("Preguntar al Consejo…", lambda: self.open_panel("council")),
+                 None,
+                 ("Guardián", lambda: self.open_panel("guard")),
+                 ("Extensiones: plugins, MCP y skills", lambda: self.open_panel("extensions")),
+                 ("Modelos", lambda: self.open_panel("models")),
+                 ("Desactivar Super poder" if self.cfg.get("super_power") else "Activar Super poder",
+                  lambda: self._type(self._claude_command("super poder") or "", True)),
+                 ("Tutorial", lambda: self.open_panel("tutorial")),
                  None,
                  ("Silenciar 1 hora" if time.monotonic() > self.muted_until else "Quitar silencio", self._toggle_mute),
                  ("Probar demo", self.run_demo),
@@ -1025,6 +1085,21 @@ class Clawd(Gtk.Window):
             self.open_panel(); return "Abriendo el Centro de mando."
         if t in ("demo", "prueba"):
             self.run_demo(); return "Simulo una sesión de Claude Code…"
+        pages = {"modelos": "models", "cerebro": "models", "guardian": "guard", "guardián": "guard",
+                 "extensiones": "extensions", "plugins": "extensions", "mcp": "extensions", "skills": "extensions",
+                 "tutorial": "tutorial", "bienvenida": "welcome", "configurar": "welcome", "consejo": "council"}
+        if t in pages:
+            self.open_panel(pages[t]); return "Abriendo " + t + "."
+        if t in ("super poder", "superpoder", "modo super poder", "super"):
+            from clawd import onboarding
+            on = not self.cfg.get("super_power")
+            lines = onboarding.apply_super(self.cfg, on)
+            self.save_cfg()
+            return ("Super poder activado. " if on else "") + " ".join(lines[:1]) + "."
+        if t.startswith(("consejo:", "consejo ")) and len(t) > 9:
+            q = text.split(":", 1)[1] if ":" in text else text[8:]
+            self._council(q.strip())
+            return "Convoco al Consejo… (en unos segundos te doy la síntesis)"
         if t in ("uso", "limite", "límite", "limites", "límites", "cuanto me queda", "cuánto me queda"):
             p = self.hub.usage.projection()
             five, week = p.get("five_hour"), p.get("seven_day")
@@ -1044,6 +1119,23 @@ class Clawd(Gtk.Window):
                      for s in ss[:4]]
             return f"{len(ss)} sesión(es): " + ", ".join(parts)
         return None
+
+    def _council(self, question: str) -> None:
+        from clawd import council
+
+        def run():
+            out = council.ask(question)
+            if out.get("error"):
+                msg = out["error"]
+            else:
+                sec = council.sections(out["synthesis"])
+                n = sum(1 for m in out["members"] if m["answer"])
+                msg = f"Consejo ({n} IA): " + short(sec["RESPUESTA"] or out["synthesis"], 330)
+                if sec.get("CONFIANZA"):
+                    msg += " · Confianza " + sec["CONFIANZA"].split()[0].lower().strip(".,")
+            GLib.idle_add(self._type, msg, True)
+        self.mode = "thinking"
+        threading.Thread(target=run, daemon=True).start()
 
     def _default_folder(self) -> str:
         recent = sorted(self.hub.sessions.values(), key=lambda s: -s.last)
@@ -1073,7 +1165,8 @@ class Clawd(Gtk.Window):
             if self.queue.claude:
                 folder = self._default_folder()
                 task = Task(prompt=order, cwd=folder, mode=self.cfg.get("default_mode", "edit"),
-                            budget=float(self.cfg.get("default_budget", 2.0)))
+                            budget=float(self.cfg.get("default_budget", 2.0)),
+                            council=bool(self.cfg.get("council_tasks")))
                 self.queue.add(task)
                 self._say(f"Encargado a Claude Code en {os.path.basename(folder) or folder}. "
                           "Te aviso al terminar (clic en mí para ver el progreso).")
@@ -1085,7 +1178,7 @@ class Clawd(Gtk.Window):
         self.history.append({"role": "user", "content": prompt})
         self.history = self.history[-12:]
         def _run():
-            reply = ollama_ask(prompt, self.history)
+            reply = brain_ask(prompt, self.history, self.cfg)
             self.history.append({"role": "assistant", "content": reply})
             GLib.idle_add(self._type, reply, True)
         threading.Thread(target=_run, daemon=True).start()
@@ -1131,7 +1224,9 @@ def _single_instance():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "install", "uninstall", "status", "demo"):
+    if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "guard", "install", "uninstall", "status", "demo",
+                                             "setup", "models", "recommend", "key", "council", "consejo", "ext",
+                                             "super"):
         raise SystemExit(bridge.main(sys.argv[1:]))   # atajo: claude-mascot.py install
     if "--panel" in sys.argv:
         from clawd import ipc
@@ -1143,6 +1238,15 @@ if __name__ == "__main__":
     win.show_all()
     if "--panel" in sys.argv:
         win.open_panel()
+    elif not win.cfg.get("setup_done") or not win.cfg.get("tutorial_shown"):
+        first = "welcome" if not win.cfg.get("setup_done") else "tutorial"      # primer arranque
+
+        def _first_run():
+            win.cfg["tutorial_shown"] = True
+            win.save_cfg()
+            win.open_panel(first)
+            return False
+        GLib.timeout_add(1500, _first_run)
     try:
         Gtk.main()
     finally:

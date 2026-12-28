@@ -1,5 +1,20 @@
 # Cambios
 
+## 5.0.0
+
+Clawd se configura sola y suma seguridad, varios cerebros y extensiones.
+
+- Instalación en una línea (`get.sh`) y un solo paso: `install.sh` pregunta una vez (o ninguna con `--yes`) y ejecuta `clawd setup --auto --plugins`.
+- Bienvenida con estado del equipo y Tutorial de 8 pasos que se prueban en vivo.
+- Guardián: hook PreToolUse con niveles relajado / vigilante / estricto, bloqueos recientes y probador de comandos.
+- Modo super poder reversible (`clawd super on|off`).
+- Consejo: varios modelos opinan en paralelo y una presidenta sintetiza; también planifica y revisa tareas del agente.
+- 11 proveedores de modelos gratuitos o locales con recomendación según tu RAM y claves guardadas con permisos 0600.
+- Extensiones: paquetes de plugins, servidores MCP y 7 skills en español.
+- Nuevas páginas del panel: Consejo, Guardián, Extensiones, Modelos, Bienvenida y Tutorial.
+- CLI: `setup`, `models`, `key`, `consejo`, `ext`, `super`.
+- 70 tests (35 nuevos).
+
 ## 4.0.0
 
 Clawd pasa de mascota a copiloto de Claude Code.
