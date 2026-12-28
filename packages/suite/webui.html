@@ -145,7 +145,7 @@ async function refresh(){
 }
 async function go(action,body={}){
   busy('Ejecutando '+action+'…');
-  try{const r=await (await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+  try{const r=await (await fetch('/api/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Clawd-Token':'__CLAWD_TOKEN__'},body:JSON.stringify(body)})).json();
       log('✔ '+r.message);}
   catch(e){log('✖ '+e);}
   await refresh();

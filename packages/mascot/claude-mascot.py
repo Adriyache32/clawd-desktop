@@ -6,6 +6,7 @@ import importlib.util
 import json
 import math
 import os
+import pwd
 import random
 import re
 import shutil
@@ -18,6 +19,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+import fcntl
+
 import cairo
 import gi
 
@@ -27,8 +30,9 @@ from gi.repository import Gdk, GLib, Gtk  # noqa: E402
 
 HOME = Path.home()
 DB = HOME / ".local" / "share" / "opencode" / "opencode.db"
-PROPS = HOME / "minecraft-server" / "server.properties"
-OPENCODE = HOME / ".opencode" / "bin" / "opencode"
+PROPS = Path(os.environ.get("MASCOT_MC_PROPS", str(HOME / "minecraft-server" / "server.properties")))
+OPENCODE = os.environ.get("MASCOT_OPENCODE") or shutil.which("opencode") or str(HOME / ".opencode" / "bin" / "opencode")
+AGENT_MODEL = os.environ.get("MASCOT_AGENT_MODEL", "")  # vacío = modelo por defecto de OpenCode
 OLLAMA = os.environ.get("MASCOT_OLLAMA", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("MASCOT_OLLAMA_MODEL", "qwen2.5:1.5b")
 ORANGE = (0.851, 0.467, 0.341)
@@ -62,10 +66,25 @@ EYE_DARK = (0.14, 0.14, 0.13)
 SCALE = 2.3
 SPRITE_MINX, SPRITE_MAXX = -7, 110
 
-PHRASES = ["¡Hola! Soy Clawd.", "¿En qué te ayudo?", "Tus skills ya están recortadas, eh.", "¿Otra vez con Minecraft?"]
+
+
+def _user_name() -> str:
+    env = os.environ.get("MASCOT_USER_NAME", "").strip()
+    if env:
+        return env
+    try:
+        gecos = pwd.getpwuid(os.getuid()).pw_gecos.split(",")[0].strip()
+        return gecos.split()[0] if gecos else ""
+    except (KeyError, IndexError):
+        return ""
+
+
+USER_NAME = _user_name()
+
+PHRASES = ["¡Hola! Soy Clawd.", "¿En qué te ayudo?", "¿Programamos algo?", "Aquí estoy, mirando cómo trabajas."]
 PET_PHRASES = ["¡Jeje!", "¡Eso hace cosquillas!", "¡Me moviste!", "¡Hola de nuevo!", "¡Qué lindo!"]
 SLEEP_PHRASES = ["Zzz…", "Soñando con píxeles…", "Cinco minutos más…"]
-HELP = "Preguntas libres van al modelo. Comandos: abre youtube/spotify/terminal/archivos, busca <tema>, sube/baja volumen, captura, bloquea, cuantos juegan. Con '! orden' actúa el agente con acceso completo."
+HELP = "Preguntas libres van al modelo. Comandos: abre youtube/spotify/terminal/archivos/navegador, busca <tema>, sube/baja volumen, captura, bloquea, calla/habla. Con '! orden' actúa el agente de OpenCode, que sí puede tocar tu PC."
 
 
 def hexc(v: str):
@@ -107,6 +126,8 @@ def opencode_active() -> bool:
 
 
 def mc_players() -> str:
+    if not PROPS.exists():
+        return ""
     try:
         pwd = next(l.split("=", 1)[1] for l in PROPS.read_text().splitlines() if l.startswith("rcon.password="))
         import socket, struct
@@ -124,11 +145,12 @@ def mc_players() -> str:
 
 
 SISTEMA = (
-    "Eres Clawd, la mascota naranja de Claude Code que vive en el escritorio de Adriel. "
+    "Eres Clawd, la mascota naranja de Claude Code que vive en el escritorio"
+    + (f" de {USER_NAME}. " if USER_NAME else ". ") +
     "Hablas como un amigo cercano: informal, chileno, con humor. "
     "Responde en 1 o 2 frases, nunca más. Nada de listas, markdown ni emojis por defecto. "
     "Prohibido decir 'como asistente', 'estoy aquí para ayudarte' o repetir la pregunta. "
-    "Si no sabes algo, dilo en una frase. Puedes wear. NO tienes acceso al sistema ni a internet."
+    "Si no sabes algo, dilo en una frase. Puedes bromear. NO tienes acceso al sistema ni a internet."
 )
 EJEMPLOS = [
     ({"role": "user", "content": "hola clawd"}, {"role": "assistant", "content": "¡Wena! ¿Qué se te ofrece?"}),
@@ -244,57 +266,117 @@ def ollama_ask(prompt: str, history: list) -> str:
 
 
 def agent_ask(prompt: str) -> str:
-    return (clean(sh([str(OPENCODE), "run", "-m", "opencode-go/longcat-2.5-preview-free", prompt], timeout=180)) or "(sin respuesta)")[:200]
+    if not (shutil.which(OPENCODE) or Path(OPENCODE).exists()):
+        return "No encuentro OpenCode. Instálalo o define MASCOT_OPENCODE."
+    cmd = [str(OPENCODE), "run"] + (["-m", AGENT_MODEL] if AGENT_MODEL else []) + [prompt]
+    return (clean(sh(cmd, timeout=180)) or "(sin respuesta)")[:200]
+
+
+def _first(*cands: str) -> list[str] | None:
+    """Primer programa instalado de la lista (respeta overrides por variable de entorno)."""
+    for c in cands:
+        if c and shutil.which(c.split()[0]):
+            return c.split()
+    return None
+
+
+def _spawn(cmd: list[str]) -> None:
+    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def open_url(url: str) -> bool:
+    browser = os.environ.get("MASCOT_BROWSER", "")
+    cmd = _first(browser, "xdg-open")
+    if not cmd:
+        return False
+    _spawn([*cmd, url])
+    return True
+
+
+def app_cmd(key: str) -> list[str] | None:
+    term = _first(os.environ.get("MASCOT_TERMINAL", ""), "x-terminal-emulator", "kitty", "alacritty",
+                  "gnome-terminal", "konsole", "xfce4-terminal", "xterm")
+    return {
+        "spotify": _first("spotify"),
+        "terminal": term,
+        "archivos": _first(os.environ.get("MASCOT_FILES", ""), "thunar", "nautilus", "dolphin", "nemo", "pcmanfm"),
+        "calculadora": _first("gnome-calculator", "galculator", "kcalc", "qalculate-gtk"),
+        "editor": (term + ["-e", os.environ.get("EDITOR", "nano")]) if term else None,
+    }.get(key)
+
+
+APP_ALIASES = {"spotify": "spotify", "terminal": "terminal", "consola": "terminal", "archivos": "archivos",
+               "explorador": "archivos", "calculadora": "calculadora", "editor": "editor"}
+
+
+def _set_volume(up: bool) -> None:
+    if shutil.which("wpctl"):
+        sh(["wpctl", "set-volume", "-l", "1.0", "@DEFAULT_AUDIO_SINK@", "10%+" if up else "10%-"])
+    elif shutil.which("pactl"):
+        sh(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "+10%" if up else "-10%"])
+    else:
+        sh(["amixer", "-q", "set", "Master", "10%+" if up else "10%-"])
+
+
+def _pictures_dir() -> Path:
+    out = sh(["xdg-user-dir", "PICTURES"]) if shutil.which("xdg-user-dir") else ""
+    path = Path(out) if out and out.startswith("/") else HOME / "Pictures"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def local_command(text: str) -> str | None:
+    """Comandos rápidos. Solo responden a frases que EMPIEZAN con el verbo, para no confundir preguntas."""
     global TTS
-    t = text.lower().strip()
-    if "abre youtube" in t or "abrir youtube" in t:
-        subprocess.Popen(["waterfox-g", "https://youtube.com"], start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return "Abriendo YouTube."
+    t = re.sub(r"[¿?¡!.,]", "", text.lower()).strip()
     if re.match(r"^(busca|buscar|investiga|googlea)\b", t):
-        q = re.sub(r"^(busca|buscar|investiga|googlea)\s+", "", t).strip()
-        if q:
-            subprocess.Popen(["waterfox-g", "https://duckduckgo.com/?q=" + urllib.parse.quote(q)],
-                             start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return f"Buscando «{q}» en el navegador."
-        return "Dime qué buscar: busca <tema>."
-    if t.startswith("abre ") or t.startswith("abrir "):
-        target = t.split(" ", 1)[1].strip()
-        apps = {"youtube": None, "spotify": ["spotify"], "terminal": ["kitty"], "consola": ["kitty"],
-                "archivos": ["thunar"], "explorador": ["thunar"], "navegador": ["waterfox-g"], "waterfox": ["waterfox-g"],
-                "calculadora": ["galculator"], "editor": ["kitty", "-e", "nvim"]}
-        for key, cmd in apps.items():
-            if key in target:
-                if key == "youtube":
-                    subprocess.Popen(["waterfox-g", "https://youtube.com"], start_new_session=True,
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                elif cmd:
-                    subprocess.Popen(cmd, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                return f"Abriendo {key}."
+        q = re.sub(r"^(busca|buscar|investiga|googlea)\s*", "", t).strip()
+        if not q:
+            return "Dime qué buscar: busca <tema>."
+        return f"Buscando «{q}» en el navegador." if open_url("https://duckduckgo.com/?q=" + urllib.parse.quote(q)) \
+            else "No encontré un navegador (instala xdg-utils o define MASCOT_BROWSER)."
+    m = re.match(r"^(abre|abrir)\s+(?:el |la |los |las )?(.+)$", t)
+    if m:
+        target = m.group(2).strip()
+        if "youtube" in target or target in ("navegador", "browser"):
+            url = "https://youtube.com" if "youtube" in target else "about:blank"
+            return ("Abriendo YouTube." if "youtube" in target else "Abriendo el navegador.") if open_url(url) \
+                else "No encontré un navegador."
+        key = next((v for k, v in APP_ALIASES.items() if target.startswith(k)), None)
+        if key:
+            cmd = app_cmd(key)
+            if not cmd:
+                return f"No encontré un programa para «{target}» en tu sistema."
+            _spawn(cmd)
+            return f"Abriendo {target}."
         return f"No sé abrir «{target}». Usa ! para pedírselo al agente."
-    if "volumen" in t and ("sube" in t or "arriba" in t):
-        sh(["amixer", "-q", "set", "Master", "10%+"]); return "Subo el volumen."
-    if "volumen" in t and ("baja" in t or "abajo" in t):
-        sh(["amixer", "-q", "set", "Master", "10%-"]); return "Bajo el volumen."
-    if "captura" in t or "pantalla" in t:
-        dest = HOME / "Imágenes"
-        dest.mkdir(exist_ok=True)
-        go = sh(["import", "-window", "root", str(dest / "captura-clawd.png")], 20)
-        return "Captura guardada." if not go else go[:80]
-    if "bloquea" in t:
-        sh(["xflock4"]); return "Bloqueando la sesión."
-    if "cuantos juegan" in t or "jugadores" in t or "server" in t:
-        return mc_players()
-    if t in ("calla", "silencio", "mute", "apaga la voz") or "calla" in t:
+    if re.match(r"^(sube|subir) (el )?volumen", t) or t == "volumen arriba":
+        _set_volume(True); return "Subo el volumen."
+    if re.match(r"^(baja|bajar) (el )?volumen", t) or t == "volumen abajo":
+        _set_volume(False); return "Bajo el volumen."
+    if re.match(r"^(captura|toma una captura|screenshot)\b", t):
+        dest = _pictures_dir() / time.strftime("clawd-%Y%m%d-%H%M%S.png")
+        shot = _first("import", "scrot", "gnome-screenshot")
+        if not shot:
+            return "Instala ImageMagick o scrot para capturar."
+        args = {"import": ["-window", "root", str(dest)], "scrot": [str(dest)], "gnome-screenshot": ["-f", str(dest)]}[shot[0]]
+        err = sh([*shot, *args], 20)
+        return f"Captura guardada en {dest.name}." if dest.exists() else (err[:80] or "No pude capturar.")
+    if re.match(r"^(bloquea|bloquear)\b", t):
+        if shutil.which("loginctl"):
+            sh(["loginctl", "lock-session"])
+        else:
+            sh(_first("xflock4", "xdg-screensaver lock", "i3lock") or ["true"])
+        return "Bloqueando la sesión."
+    if PROPS.exists() and re.match(r"^(cuantos|cuántos) (juegan|jugadores|hay en el server)", t):
+        return mc_players() or "No pude leer el servidor."
+    if t in ("calla", "callate", "cállate", "silencio", "mute", "apaga la voz"):
         os.environ["MASCOT_TTS"] = "off"; TTS = "off"
         return "Voz apagada."
     if t in ("habla", "enciende la voz", "desmute"):
         os.environ["MASCOT_TTS"] = "auto"; TTS = "auto"
         return "Voz encendida."
-    if "ayuda" in t or "que puedes" in t:
+    if t in ("ayuda", "help") or t.startswith("que puedes") or t.startswith("qué puedes"):
         return HELP
     return None
 
@@ -421,8 +503,9 @@ class Clawd(Gtk.Window):
         while True:
             self.idle = idle_ms(); self.audio = audio_playing()
             self.opencode = opencode_active()
-            if self.frame % 40 == 0:
-                self.players = mc_players()
+            now = time.monotonic()
+            if PROPS.exists() and now - getattr(self, "_mc_at", 0.0) > 60:
+                self.players = mc_players(); self._mc_at = now
             time.sleep(3)
 
     # ---------- dibujo ----------
@@ -588,15 +671,17 @@ class Clawd(Gtk.Window):
         if quick is not None:
             self.full_text = quick; self.shown = len(quick); self.mode = "idle"; self.bounce = 10
             return
-        sec = any(k in prompt.lower() for k in ("audita", "pentest", "seguridad", "vulnerabil", "hackea"))
-        if prompt.startswith("!") or "jarvis" in prompt.lower() or sec:
+        # El agente tiene acceso completo al PC: solo se usa con "!" explícito, nunca por palabras clave.
+        if prompt.startswith("!"):
+            order = prompt.lstrip("!").strip()
+            if not order:
+                return
             self.mode = "thinking"
-            order = (prompt.lstrip("!") if prompt.startswith("!") else
-                     f"Usa las skills de seguridad (Hermes/Strix) para: {prompt}" if sec else prompt)
             threading.Thread(target=lambda: GLib.idle_add(self._type, agent_ask(order), True), daemon=True).start()
             return
         self.mode = "thinking"
         self.history.append({"role": "user", "content": prompt})
+        self.history = self.history[-12:]
         def _run():
             reply = ollama_ask(prompt, self.history)
             self.history.append({"role": "assistant", "content": reply})
@@ -624,7 +709,20 @@ class Clawd(Gtk.Window):
         return True
 
 
+def _single_instance():
+    """Evita dos Clawd a la vez (por ejemplo, autostart + servicio systemd)."""
+    lock_path = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"clawd-{os.getuid()}.lock"
+    handle = open(lock_path, "w")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        print("Clawd ya está abierta.")
+        raise SystemExit(0)
+    return handle
+
+
 if __name__ == "__main__":
+    _LOCK = _single_instance()
     win = Clawd()
     win.connect("destroy", Gtk.main_quit)
     win.show_all()

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import threading
@@ -20,6 +21,17 @@ APP = HOME / ".local" / "bin" / "claude-mascot.py"
 UNIT = HOME / ".config" / "systemd" / "user" / "claude-mascot.service"
 AUTOSTART = HOME / ".config" / "autostart" / "claude-mascot.desktop"
 PORT = int(os.environ.get("CLAWD_WEBUI_PORT", "8765"))
+TOKEN = secrets.token_urlsafe(24)  # se inyecta en la página; otras webs no lo pueden leer
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+APIS = {"ollama", "nvidia", "auto"}
+
+
+def valid_model(model: object) -> str:
+    """Nombre de modelo seguro: sin espacios, saltos de línea ni opciones (evita inyectar en systemd o en ollama)."""
+    if not isinstance(model, str) or not MODEL_RE.match(model):
+        raise ValueError("nombre de modelo no válido")
+    return model
 
 MODELS = [
     ("qwen2.5:0.5b", "~0.4 GB", "mínimo"),
@@ -146,7 +158,7 @@ WantedBy=default.target
 Type=Application
 Name=Clawd
 Comment=Mascota de escritorio de Claude Code
-Exec=/usr/bin/python3 {APP}
+Exec=sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user start claude-mascot.service || /usr/bin/python3 "{APP}"'
 Terminal=false
 Categories=Utility;
 """)
@@ -180,9 +192,12 @@ def act(action: str, body: dict) -> str:
     if action == "ollama":
         return install_ollama()
     if action == "pull":
-        return pull(body.get("model", recommend()))
+        return pull(valid_model(body.get("model", recommend())))
     if action == "install":
-        return install_files(body.get("model", recommend()), body.get("api", "ollama"))
+        api = body.get("api", "ollama")
+        if api not in APIS:
+            raise ValueError("api no válida")
+        return install_files(valid_model(body.get("model", recommend())), api)
     if action == "start":
         return start_app()
     if action == "stop":
@@ -206,22 +221,39 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_a) -> None:  # silencio
         pass
 
+    def _host_ok(self) -> bool:
+        # Bloquea DNS rebinding: solo se acepta el host local exacto.
+        return self.headers.get("Host", "") in ALLOWED_HOSTS
+
     def do_GET(self) -> None:
+        if not self._host_ok():
+            self._send(403, b"forbidden", "text/plain"); return
         if self.path.startswith("/api/status"):
             self._send(200, json.dumps(status()).encode(), "application/json")
         elif self.path.startswith("/clawd.png"):
             img = (ROOT / "clawd-official.png").read_bytes()
             self._send(200, img, "image/png")
         else:
-            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            page = PAGE.read_text(encoding="utf-8").replace("__CLAWD_TOKEN__", TOKEN)
+            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length", 0))
-        body = json.loads(self.rfile.read(length) or b"{}")
-        action = self.path.rsplit("/", 1)[-1]
-        result = act(action, body)
-        self._send(200, json.dumps({"ok": True, "message": result,
-                                    "status": status()}).encode(), "application/json")
+        # Protección CSRF: una web cualquiera no puede enviar este encabezado ni conocer el token.
+        origin = self.headers.get("Origin")
+        if (not self._host_ok() or self.headers.get("X-Clawd-Token") != TOKEN
+                or (origin and origin.split("//", 1)[-1] not in ALLOWED_HOSTS)
+                or not self.headers.get("Content-Type", "").startswith("application/json")):
+            self._send(403, b'{"ok": false, "message": "forbidden"}', "application/json"); return
+        try:
+            length = min(int(self.headers.get("Content-Length", 0)), 65536)
+            body = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("cuerpo no válido")
+            result, ok = act(self.path.rsplit("/", 1)[-1], body), True
+        except (ValueError, json.JSONDecodeError) as exc:
+            result, ok = f"Petición rechazada: {exc}", False
+        self._send(200 if ok else 400, json.dumps({"ok": ok, "message": result,
+                                                   "status": status()}).encode(), "application/json")
 
 
 def main() -> None:

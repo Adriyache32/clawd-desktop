@@ -129,6 +129,7 @@ choose_model() {
     id="${pick%% *}"   # el id es lo que va antes del primer espacio
   fi
   [ -z "$id" ] && return
+  if ! [[ "$id" =~ ^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$ ]]; then info "Nombre de modelo no válido: $id"; return; fi
   local api="ollama"; [[ "$id" == *"/"* ]] && api="nvidia"
   if [ "$api" = "nvidia" ]; then info "Modelo de nube: no se descarga, se usa con tu clave de NVIDIA."; save_model "$id" "$api"; return; fi
   have_ollama || { info "Necesitas Ollama para descargar modelos."; return; }
@@ -173,7 +174,7 @@ EOF
 Type=Application
 Name=Clawd
 Comment=Mascota de escritorio de Claude Code
-Exec=/usr/bin/python3 $APP
+Exec=sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user start claude-mascot.service || /usr/bin/python3 "$APP"'
 Terminal=false
 Categories=Utility;
 EOF
