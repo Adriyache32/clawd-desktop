@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import threading
@@ -14,12 +15,25 @@ from pathlib import Path
 
 HOME = Path.home()
 SRC = Path(__file__).resolve().parent
-MASCOT_SRC = SRC.parent / "mascot" / "claude-mascot.py"
+MASCOT_DIR = SRC.parent / "mascot"
 ROOT = SRC.parent.parent
-APP = HOME / ".local" / "bin" / "claude-mascot.py"
+APP_DIR = HOME / ".local" / "share" / "clawd" / "app"
+APP = APP_DIR / "claude-mascot.py"
+LEGACY_APP = HOME / ".local" / "bin" / "claude-mascot.py"
 UNIT = HOME / ".config" / "systemd" / "user" / "claude-mascot.service"
 AUTOSTART = HOME / ".config" / "autostart" / "claude-mascot.desktop"
 PORT = int(os.environ.get("CLAWD_WEBUI_PORT", "8765"))
+TOKEN = secrets.token_urlsafe(24)  # se inyecta en la página; otras webs no lo pueden leer
+ALLOWED_HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$")
+APIS = {"ollama", "nvidia", "auto"}
+
+
+def valid_model(model: object) -> str:
+    """Nombre de modelo seguro: sin espacios, saltos de línea ni opciones (evita inyectar en systemd o en ollama)."""
+    if not isinstance(model, str) or not MODEL_RE.match(model):
+        raise ValueError("nombre de modelo no válido")
+    return model
 
 MODELS = [
     ("qwen2.5:0.5b", "~0.4 GB", "mínimo"),
@@ -123,8 +137,17 @@ def install_files(model: str, api: str = "ollama") -> str:
     APP.parent.mkdir(parents=True, exist_ok=True)
     UNIT.parent.mkdir(parents=True, exist_ok=True)
     AUTOSTART.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(MASCOT_SRC, APP)
+    APP_DIR.mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(APP_DIR / "clawd", ignore_errors=True)
+    shutil.copytree(MASCOT_DIR / "clawd", APP_DIR / "clawd", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.rmtree(APP_DIR / "skills", ignore_errors=True)
+    if (MASCOT_DIR / "skills").is_dir():
+        shutil.copytree(MASCOT_DIR / "skills", APP_DIR / "skills")
+    shutil.copy2(MASCOT_DIR / "claude-mascot.py", APP)
+    if (MASCOT_DIR / "clawd-official.png").exists():
+        shutil.copy2(MASCOT_DIR / "clawd-official.png", APP_DIR / "clawd-official.png")
     APP.chmod(0o755)
+    LEGACY_APP.unlink(missing_ok=True)
     UNIT.write_text(f"""[Unit]
 Description=Clawd - mascota de escritorio de Claude Code
 After=graphical-session.target
@@ -146,7 +169,7 @@ WantedBy=default.target
 Type=Application
 Name=Clawd
 Comment=Mascota de escritorio de Claude Code
-Exec=/usr/bin/python3 {APP}
+Exec=sh -c 'systemctl --user import-environment DISPLAY XAUTHORITY; systemctl --user start claude-mascot.service || /usr/bin/python3 "{APP}"'
 Terminal=false
 Categories=Utility;
 """)
@@ -166,10 +189,22 @@ def stop_app() -> str:
     return "Clawd detenida."
 
 
+def connect_claude(approvals: bool) -> str:
+    if not APP.exists():
+        return "Primero instala Clawd."
+    if not has("claude"):
+        return "No encontré Claude Code (comando claude)."
+    rc, out = run(["/usr/bin/python3", str(APP), "install", *(["--approvals"] if approvals else [])], timeout=30)
+    return out.strip()[:400] if rc == 0 else f"Falló: {out.strip()[:300]}"
+
+
 def uninstall() -> str:
+    if APP.exists():
+        run(["/usr/bin/python3", str(APP), "uninstall"], timeout=30)
     run(["systemctl", "--user", "disable", "--now", "claude-mascot.service"])
-    for f in (UNIT, AUTOSTART, APP):
+    for f in (UNIT, AUTOSTART, LEGACY_APP):
         f.unlink(missing_ok=True)
+    shutil.rmtree(APP_DIR, ignore_errors=True)
     run(["systemctl", "--user", "daemon-reload"])
     return "Desinstalado."
 
@@ -180,9 +215,14 @@ def act(action: str, body: dict) -> str:
     if action == "ollama":
         return install_ollama()
     if action == "pull":
-        return pull(body.get("model", recommend()))
+        return pull(valid_model(body.get("model", recommend())))
+    if action == "connect":
+        return connect_claude(bool(body.get("approvals")))
     if action == "install":
-        return install_files(body.get("model", recommend()), body.get("api", "ollama"))
+        api = body.get("api", "ollama")
+        if api not in APIS:
+            raise ValueError("api no válida")
+        return install_files(valid_model(body.get("model", recommend())), api)
     if action == "start":
         return start_app()
     if action == "stop":
@@ -206,22 +246,39 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *_a) -> None:  # silencio
         pass
 
+    def _host_ok(self) -> bool:
+        # Bloquea DNS rebinding: solo se acepta el host local exacto.
+        return self.headers.get("Host", "") in ALLOWED_HOSTS
+
     def do_GET(self) -> None:
+        if not self._host_ok():
+            self._send(403, b"forbidden", "text/plain"); return
         if self.path.startswith("/api/status"):
             self._send(200, json.dumps(status()).encode(), "application/json")
         elif self.path.startswith("/clawd.png"):
             img = (ROOT / "clawd-official.png").read_bytes()
             self._send(200, img, "image/png")
         else:
-            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+            page = PAGE.read_text(encoding="utf-8").replace("__CLAWD_TOKEN__", TOKEN)
+            self._send(200, page.encode("utf-8"), "text/html; charset=utf-8")
 
     def do_POST(self) -> None:
-        length = int(self.headers.get("Content-Length", 0))
-        body = json.loads(self.rfile.read(length) or b"{}")
-        action = self.path.rsplit("/", 1)[-1]
-        result = act(action, body)
-        self._send(200, json.dumps({"ok": True, "message": result,
-                                    "status": status()}).encode(), "application/json")
+        # Protección CSRF: una web cualquiera no puede enviar este encabezado ni conocer el token.
+        origin = self.headers.get("Origin")
+        if (not self._host_ok() or self.headers.get("X-Clawd-Token") != TOKEN
+                or (origin and origin.split("//", 1)[-1] not in ALLOWED_HOSTS)
+                or not self.headers.get("Content-Type", "").startswith("application/json")):
+            self._send(403, b'{"ok": false, "message": "forbidden"}', "application/json"); return
+        try:
+            length = min(int(self.headers.get("Content-Length", 0)), 65536)
+            body = json.loads(self.rfile.read(length) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("cuerpo no válido")
+            result, ok = act(self.path.rsplit("/", 1)[-1], body), True
+        except (ValueError, json.JSONDecodeError) as exc:
+            result, ok = f"Petición rechazada: {exc}", False
+        self._send(200 if ok else 400, json.dumps({"ok": ok, "message": result,
+                                                   "status": status()}).encode(), "application/json")
 
 
 def main() -> None:

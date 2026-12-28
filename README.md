@@ -1,45 +1,214 @@
 # Clawd Desktop
 
+**El copiloto de escritorio para Claude Code.** Clawd, la mascota de Claude Code, vive sobre tus ventanas y vigila todas tus sesiones: te avisa cuando Claude pide permiso o terminó, te deja aprobar sin volver a la terminal, bloquea los comandos catastróficos, proyecta cuándo vas a chocar con el límite de 5 horas, lanza tareas como agente independiente en su propia rama de git y convoca un Consejo de varias IA gratuitas para decidir mejor.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
+```
+
+Un comando, una pregunta, y queda todo configurado: Claude Code conectado, Guardián activo, el mejor modelo gratis para tu equipo, skills en español y plugins esenciales. Después, un tutorial de 2 minutos.
+
+![Centro de mando](docs/screenshots/panel-overview.png)
+
 > Clawd es un personaje de Anthropic. Este proyecto es un homenaje no oficial y no está afiliado ni respaldado por Anthropic.
 
+## El problema
 
-Mascota de escritorio de Claude Code + suite de instalación con modelos locales (offline) y en la nube.
+Quien usa Claude Code todo el día conoce estos dolores:
 
-## Paquetes
+| Dolor | Qué hace Clawd |
+|---|---|
+| Claude espera un permiso y nadie lo ve durante 20 minutos | Burbuja sobre el escritorio y notificación con **Permitir / Siempre / Denegar**, con nivel de riesgo del comando (`rm -rf`, `push --force`, `sudo`, `curl \| sh`, `.env`...) |
+| El límite de 5 horas llega por sorpresa | Anillos de uso de 5 h y semanal con **proyección**: "al ritmo actual llegas al 100% a las 10:15" |
+| Varias sesiones en paralelo, no sabes cuál terminó | Vista de **Sesiones** con estado, proyecto, contexto, costo y líneas cambiadas |
+| Claude se queda en un bucle de errores | Detección de **atascos**: tres fallos seguidos en 15 minutos generan una alerta |
+| El contexto se llena y compacta sin aviso | Aviso al 80% y registro de cada compactación |
+| Retomar una sesión vieja sale caro | Aviso del costo estimado al retomar |
+| Quieres delegar una tarea y seguir con lo tuyo | **Agente**: `claude -p` en segundo plano, en una rama `clawd/...`, con tope de gasto y modos plan / editar / automático |
+| Se te acabó el límite y la tarea queda a medias | Cola **"cuando se reinicie el límite"**: la tarea parte sola al reinicio |
+| Modo automático y miedo a un `rm -rf ~` | **Guardián**: hook PreToolUse que bloquea lo catastrófico y pregunta por lo riesgoso, aunque Claude esté en `auto` o `bypassPermissions` |
+| Una sola IA puede equivocarse en decisiones grandes | **Consejo**: varios modelos opinan por separado y una presidenta sintetiza en qué coinciden y en qué no |
+| Configurar MCP, plugins y skills es tedioso | **Extensiones**: paquetes con un clic (Esencial, Equipo, Seguridad, Web, Super poder) y 7 skills en español |
+| No quieres pagar otra API | **Modelos**: 11 proveedores gratuitos o locales; Clawd elige el mejor y cae al siguiente si uno falla |
 
-| Paquete | Qué es | Cómo se usa |
+## Capturas
+
+Antes y después: v3 (mascota con chat), v4 (Centro de mando) y v5 (un clic, Guardián, Consejo, Modelos y Extensiones). Detalle en [docs/COMPARACION.md](docs/COMPARACION.md).
+
+![Comparación](docs/screenshots/comparacion.png)
+
+| | |
+|---|---|
+| ![Bienvenida](docs/screenshots/panel-welcome.png) | ![Tutorial](docs/screenshots/panel-tutorial.png) |
+| Configuración en un clic con el estado de tu equipo | Tutorial de 8 pasos, cada uno se prueba en vivo |
+| ![Consejo](docs/screenshots/panel-council.png) | ![Guardián](docs/screenshots/panel-guard.png) |
+| Varias IA opinan y una presidenta sintetiza | Niveles de protección y bloqueos recientes |
+| ![Modelos](docs/screenshots/panel-models.png) | ![Extensiones](docs/screenshots/panel-extensions.png) |
+| Modelos recomendados para tu equipo, gratis | Plugins, MCP y skills por paquetes |
+| ![Permiso](docs/screenshots/pet-permission.png) | ![Sesiones](docs/screenshots/panel-sessions.png) |
+| Clawd pide permiso por Claude, con el riesgo a la vista | Todas tus sesiones en un vistazo |
+| ![Agente](docs/screenshots/panel-agent.png) | ![Actividad](docs/screenshots/panel-activity.png) |
+| Tareas en segundo plano con rama, diff y costo | Línea de tiempo de todo lo que hizo Claude |
+| ![Ajustes](docs/screenshots/panel-settings.png) | ![Listo](docs/screenshots/pet-done.png) |
+| Umbrales, avisos y privacidad | Clawd celebra cuando Claude termina |
+
+## Inicio rápido
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Adriyache32/clawd-desktop/main/get.sh | bash
+```
+
+O desde el repo: `cd packages/suite && ./install.sh` (agrega `--yes` para no responder nada, `--menu` para el menú clásico, `--uninstall` para quitarlo).
+
+El instalador hace todo solo:
+
+1. Instala las dependencias (GTK 3, PyGObject, pycairo) con `pacman`, `apt` o `dnf`.
+2. Copia Clawd a `~/.local/share/clawd/app`, crea el comando `clawd` y copia las skills.
+3. Ejecuta `clawd setup --auto --plugins`: conecta Claude Code (respaldando `settings.json`), activa el Guardián en nivel vigilante, elige el mejor modelo disponible e instala las skills y los plugins Esenciales.
+4. Deja Clawd como servicio de usuario con arranque automático (o la inicia en segundo plano si no hay systemd).
+5. Al abrirla por primera vez aparece la Bienvenida y luego el Tutorial.
+
+Si ya tienes Clawd instalada:
+
+```bash
+clawd install               # conecta Claude Code (hooks + statusline)
+clawd install --approvals   # además, aprueba permisos desde la burbuja
+clawd status                # qué ve Clawd ahora mismo
+clawd demo                  # simula una sesión sin gastar tokens
+clawd --panel               # abre el Centro de mando
+clawd uninstall             # desconecta y deja tu configuración como estaba
+clawd setup --auto          # configuración de un clic
+clawd models                # modelos recomendados para tu equipo
+clawd key groq gsk_...      # guarda una clave gratis (archivo 0600)
+clawd consejo "¿SQLite o Postgres?"
+clawd ext pack esencial     # instala un paquete de plugins
+clawd super on              # modo super poder (reversible con off)
+```
+
+Reinicia tus sesiones de Claude Code después de conectar.
+
+## Cómo funciona
+
+```
+Claude Code ──hooks──▶ clawd/bridge.py ──socket Unix 0600──▶ Clawd (mascota + Centro de mando)
+            ──statusline──▶  (uso de 5 h / semanal, contexto, costo)
+Clawd ──claude -p --output-format stream-json──▶ Agente en rama git propia
+```
+
+- **Hooks** de Claude Code (SessionStart, PreToolUse, PostToolUse, PostToolUseFailure, Notification, Stop, Pre/PostCompact, SessionEnd y más). Todos son asíncronos y no frenan a Claude, salvo `PermissionRequest`, que solo se instala con `--approvals` y espera tu respuesta unos segundos antes de devolver la decisión a la terminal.
+- **Statusline**: Clawd muestra modelo, contexto y uso. Si ya tenías una statusline propia, la conserva y la encadena.
+- **Sin Clawd abierta** los hooks terminan al instante y Claude Code sigue igual.
+- Eventos nuevos (como `Interrupt`) solo se registran si tu versión de Claude Code los soporta, para que `/doctor` quede limpio.
+
+## Centro de mando
+
+Clic sobre Clawd abre el panel. Clic derecho abre el menú (Centro de mando, Nueva tarea, Sesiones, Silenciar 1 h, Demo, Salir).
+
+| Sección | Qué tiene |
+|---|---|
+| Resumen | Límites de 5 h y semanal con proyección, trabajando / esperando, gasto, líneas cambiadas, permisos pendientes y alertas |
+| Sesiones | Cada sesión con estado, proyecto, modelo, contexto, costo y última acción |
+| Agente | Nueva tarea (carpeta, modo, modelo, tope en US$, rama, ahora o al reinicio), progreso en vivo, resultado, diff, repetir o continuar en la terminal |
+| Consejo | Pregunta a varios modelos a la vez; síntesis con coincidencias, diferencias y confianza |
+| Guardián | Nivel de protección, modo super poder, probador de comandos y bloqueos recientes |
+| Extensiones | Paquetes de plugins, catálogo, servidores MCP y skills |
+| Modelos | Cerebro actual, recomendados para tu RAM y claves, proveedores gratuitos |
+| Actividad | Línea de tiempo de herramientas, errores, permisos y compactaciones |
+| Bienvenida y Tutorial | Configuración en un clic y 8 pasos guiados |
+| Ajustes | Conexión con Claude Code, avisos, sonidos, umbrales y privacidad |
+
+## Agente independiente
+
+Una tarea del agente es una sesión de Claude Code sin terminal:
+
+- Corre `claude -p` con `--permission-mode plan|acceptEdits|auto`, `--max-budget-usd` y tu modelo.
+- Si la carpeta es un repo git, crea la rama `clawd/<tarea>-<id>` para que nada toque tu rama de trabajo.
+- Al terminar guarda resultado, costo y diffstat. Puedes repetirla, cancelarla o continuarla en la terminal con `claude --resume`.
+- Con el interruptor **Consejo**, varios modelos planifican antes de que Claude empiece y revisan el diff al terminar.
+- Desde el chat de la mascota: `! agrega tests para src/cart.ts`.
+
+## Guardián
+
+Un hook `PreToolUse` que responde en unos 60 ms y funciona aunque Claude esté en modo automático:
+
+| Nivel | Bloquea | Pregunta |
 |---|---|---|
-| [`packages/mascot`](packages/mascot) | La mascota (Python, GTK3) | `python3 packages/mascot/claude-mascot.py` |
-| [`packages/suite`](packages/suite) | Instalador de terminal + LobeChat + web UI opcional | `cd packages/suite && ./install.sh` |
-| [`packages/normal`](packages/normal) | Perfil **equilibrado** (modelo decente, voz, sin recortes) | `cd packages/normal && ./apply.sh` |
-| [`packages/optimized`](packages/optimized) | Perfil **optimizado** (poca RAM, sin voz, se libera al instante) | `cd packages/optimized && ./apply.sh` |
+| Apagado | Nada | Nada |
+| Vigilante (por defecto) | Lo catastrófico (`rm -rf ~`, `mkfs`, `dd` a un disco, fork bombs, `push --force` a main) | Lo riesgoso: `sudo`, `curl \| sh`, leer `.env` o claves, `git reset --hard`... |
+| Estricto | Lo catastrófico y lo riesgoso | Cualquier comando que no reconozca como seguro |
 
+El **modo super poder** aprueba solo lo claramente seguro (lecturas, tests y ediciones dentro del proyecto) para que Claude no se detenga por trivialidades, deja las tareas del agente en modo automático con plan y revisión del Consejo, y mantiene el Guardián bloqueando lo peligroso. `clawd super off` deja todo como estaba.
 
-Clawd es el bicho naranja pixelado de Claude Code, pero vivo en tu escritorio: flota **sin fondo**, se sienta a teclear en una laptop cuando trabajas, duerme si no usas la PC, se pone audífonos si hay música, y te habla con un modelo **local** (Ollama). Además actúa de ayudante: abre apps, busca en el navegador y puede pasar órdenes a un agente.
+## Consejo
 
-![Clawd](clawd-official.png)
+Inspirado en los "LLM councils": la pregunta va en paralelo a 3 modelos de proveedores distintos, cada uno responde sin ver a los demás y una presidenta escribe la síntesis con coincidencias, diferencias y nivel de confianza. Úsalo desde el panel, con `consejo: <pregunta>` en el chat o con `clawd consejo`.
 
-## Requisitos reales (medidos, no estimados)
+## Extensiones
 
-| Recurso | Consumo | Cuándo |
+| Paquete | Qué trae |
+|---|---|
+| Esencial | superpowers, context7, claude-md-management, commit-commands |
+| Equipo | feature-dev, pr-review-toolkit, github |
+| Seguridad | security-guidance |
+| Web | playwright, frontend-design |
+| Super poder | lo recomendado de todos |
+
+Además, servidores MCP con un clic y 7 skills en español: revisión de código, tests primero, commit y PR, auditoría de seguridad, explicar código, depurar un bug y traspaso de sesión.
+
+## Privacidad y seguridad
+
+- **Sin telemetría.** Nada sale de tu PC: los hooks hablan con Clawd por un socket Unix con permisos 0600 en `$XDG_RUNTIME_DIR`.
+- Clawd nunca aprueba nada sola. Si no respondes a tiempo, la decisión vuelve a la terminal.
+- `clawd install` respalda `settings.json` y `clawd uninstall` quita solo lo que agregó Clawd.
+- El agente trabaja en una rama aparte y con tope de gasto.
+- El instalador web opcional escucha solo en `127.0.0.1`, exige un token por sesión y rechaza peticiones de otras webs.
+- Las claves de NVIDIA y ElevenLabs se leen de archivos con permisos 600 o de variables de entorno.
+
+## Requisitos
+
+| Necesario | Opcional |
+|---|---|
+| Linux con X11 y compositor | Claude Code (para todo lo de arriba) |
+| Python 3.11+ con PyGObject y pycairo, GTK 3 | `notify-send` y `canberra-gtk-play` o `pw-play` para avisos y sonidos |
+| | `xprintidle`, `playerctl`, Ollama |
+
+## La mascota
+
+Además de vigilar a Claude, Clawd sigue siendo una mascota: se sienta a teclear cuando Claude trabaja, levanta los brazos cuando necesita tu atención, se preocupa cuando hay un atasco, celebra cuando termina, duerme cuando no usas el PC y se pone audífonos si suena música.
+
+Escribe en la barra bajo Clawd:
+
+| Escribes | Qué pasa |
+|---|---|
+| `uso`, `sesiones`, `panel`, `demo` | Resumen de límites, sesiones activas, abre el panel o simula una sesión |
+| `! <tarea>` | Lanza la tarea con el agente de Claude Code (o OpenCode si no hay `claude`) |
+| `abre youtube`, `abre la terminal`, `busca <tema>` | Abre apps o busca en el navegador |
+| `sube el volumen`, `captura`, `bloquea`, `calla`, `habla` | Atajos del sistema |
+| `consejo: <pregunta>` | Convoca al Consejo |
+| `modelos`, `guardián`, `extensiones`, `tutorial`, `super poder` | Abre esa sección o alterna el modo |
+| Cualquier pregunta | Responde el mejor modelo disponible |
+
+## Modelos
+
+Clawd no depende de un solo proveedor. Prueba en orden el cerebro que elegiste, Ollama local (si lo prefieres), y los proveedores gratuitos con clave guardada; si no hay ninguna, usa Pollinations, que no pide cuenta.
+
+| Proveedor | Costo | Clave |
 |---|---|---|
-| Código | **20 KB** | un solo archivo Python |
-| RAM de la mascota | **~8 MB** reposo · **~47 MB** pico | siempre que está abierta |
-| RAM del modelo | **0.4–4.7 GB** según modelo | **solo mientras chateas**; se descarga a los 30 s |
-| Disco — app | 20 KB | fijo |
-| Disco — dependencias | ~60–80 MB | suelen venir preinstaladas |
-| Disco — Ollama | 38 MB (binario) | opcional |
-| Disco — modelo | 0.4 GB (`0.5b`) a 4.7 GB (`7b`) | opcional, elegible |
+| Ollama | gratis, en tu PC | no |
+| Google AI Studio (Gemini) | gratis con límites | `GEMINI_API_KEY` |
+| Groq | gratis con límites | `GROQ_API_KEY` |
+| OpenRouter (modelos `:free`) | gratis, unas 50 peticiones al día sin crédito ([límites](https://openrouter.ai/docs/api_reference/limits)) | `OPENROUTER_API_KEY` |
+| Cerebras, Mistral, Cohere, Z.ai, NVIDIA NIM | planes gratuitos | su variable o `clawd key` |
+| Pollinations | gratis, sin cuenta | no |
+| Claude (tu Claude Code) | tu plan | no |
 
-**Medición:** `ps -o rss` sobre el proceso en reposo y el pico que reporta systemd (`Memory peak`) tras varias horas.
+Las claves se guardan en `~/.config/clawd/keys.json` con permisos 0600. Los límites gratuitos cambian seguido; revisa la [colección de modelos gratis de OpenRouter](https://openrouter.ai/collections/free-models).
 
-### Recomendación de modelo según tu RAM
+### Modelos locales
 
-El instalador la calcula sola:
+El instalador recomienda uno según tu RAM. Cualquier otro modelo de Ollama también sirve: elige **Otro** y escribe su nombre.
 
-| RAM total | Modelo sugerido | RAM en uso |
-|---|---|---|
-| Modelo | RAM en uso | Inteligencia |
+| Modelo | RAM en uso | Nivel |
 |---|---|---|
 | `qwen2.5:0.5b` | ~0.4 GB | ★☆☆☆☆ muy básico |
 | `qwen2.5:1.5b` | ~1.0 GB | ★★☆☆☆ básico |
@@ -53,124 +222,81 @@ El instalador la calcula sola:
 | `gemma3:12b` | ~8.1 GB | ★★★★★ muy capaz |
 | `phi4:14b` | ~9.1 GB | ★★★★★ denso y listo |
 | `qwen3:14b` | ~9.3 GB | ★★★★★ el más completo |
-| `kimi-k3:cloud` | nube | ★★★★★ Kimi K3 (remoto, requiere `ollama signin`) |
-| `nvidia/nemotron-3-ultra-550b-a55b` | nube | ★★★★★ Nemotron 3 Ultra (NVIDIA API) |
-| `nvidia/nemotron-3-super-120b-a12b` | nube | ★★★★★ Nemotron 3 Super (NVIDIA API) |
+| `kimi-k3:cloud` | nube | ★★★★★ requiere `ollama signin` |
+| `nvidia/nemotron-3-super-120b-a12b` | nube | ★★★★★ requiere clave de NVIDIA |
+| `nvidia/nemotron-3-ultra-550b-a55b` | nube | ★★★★★ requiere clave de NVIDIA |
 
-### Backend NVIDIA (nube)
+Para los modelos de NVIDIA, guarda tu clave en `~/.config/clawd/nvidia.key` (permisos 600) o define `MASCOT_NVIDIA_KEY`.
 
-Para los Nemotron, guarda tu clave en `~/.config/clawd/nvidia.key` (permisos 600) o define `MASCOT_NVIDIA_KEY`. La mascota la lee sola y llama a `integrate.api.nvidia.com`. No consume tu RAM.
+### Regulador de RAM
 
-Cualquier otro modelo de Ollama también sirve: elige "Otro" y escribe su nombre.
-
-> El modelo **no se queda en RAM**: Ollama lo descarga 30 s después de la última respuesta.
-
-### 🛡️ Regulador de RAM (automático)
-
-Aunque elijas un modelo grande, **Clawd cuida tu RAM** mirando la memoria libre antes de cada respuesta:
+Antes de cada respuesta, Clawd mira la memoria libre:
 
 | RAM libre | Qué hace |
 |---|---|
-| más de 3 GB | usa tu modelo elegido, contexto 2048, lo libera a los 30 s |
-| 1.6–3 GB | baja a un modelo más chico, contexto 1024, libera a los 10 s |
-| 0.7–1.6 GB | usa el más pequeño (0.5b), contexto 512, libera al instante |
-| menos de 0.7 GB | no carga ningún modelo (modo ahorro) |
+| Más de 3 GB | Usa tu modelo, contexto 2048, lo libera a los 30 s |
+| 1.6 a 3 GB | Baja a un modelo más chico, contexto 1024, lo libera a los 10 s |
+| 0.7 a 1.6 GB | Usa el más pequeño (0.5b), contexto 512, lo libera al instante |
+| Menos de 0.7 GB | No carga ningún modelo y te avisa en la burbuja |
 
-Te avisa en la burbuja cuando entra en modo ahorro, así nunca te sorprende.
+### Consumo medido (v3, solo la mascota)
 
-## Dependencias
+| Recurso | Consumo |
+|---|---|
+| RAM de la mascota | ~8 MB en reposo, ~47 MB en el pico |
+| RAM del modelo | 0.4 a 4.7 GB según el modelo, solo mientras chateas |
+| Disco: dependencias | ~60 a 80 MB, suelen venir instaladas |
+| Disco: Ollama | 38 MB |
+| Disco: modelo | 0.4 GB (`0.5b`) a 4.7 GB (`7b`) |
 
-- **Python 3.11+** con `python-gobject` (PyGObject) y `python-cairo`
-- **GTK3** (para la ventana y la transparencia)
-- **X11 con compositor** (en XFCE: `xfwm4` con *use_compositing = true*)
-- Opcionales: `xprintidle` (para dormir), `playerctl` (audífonos), ImageMagick/`import` (capturas), `xdotool` (control)
-- Opcional: **Ollama** para las respuestas (el instalador lo instala si falta)
+Medido con `ps -o rss` en reposo y con el pico que reporta systemd (`Memory peak`) tras varias horas de uso.
 
-## Instalación (todo, paso a paso)
+## Voz
 
-```bash
-git clone https://github.com/Adriyache32/clawd-desktop
-cd clawd-desktop/packages/suite
-./install.sh
-```
-
-El instalador es un **menú de terminal** (funciona sin navegador). La opción **“Instalar todo”** hace:
-
-1. **Dependencias** del sistema (GTK, python-gobject, etc.).
-2. **Ollama** (si falta) — cerebro local para uso **sin internet**.
-3. **Clawd** — la mascota, con servicio y autostart.
-4. **LobeChat** — interfaz de chat en `http://localhost:3210`, conectada a tus modelos locales.
-
-Solo la primera descarga (modelos, imagen de LobeChat) necesita conexión; después funciona offline.
-
-## LobeChat (interfaz de chat)
-
-Si prefieres una interfaz tipo ChatGPT pero 100% local, el instalador levanta LobeChat con Docker/Podman:
-
-```bash
-podman run -d --name lobe-chat --network host \
-  -e OLLAMA_PROXY_URL=http://127.0.0.1:11434 docker.io/lobehub/lobe-chat:latest
-```
-
-Queda en `http://localhost:3210` y usa tus modelos de Ollama sin internet.
-
-## Instalación (detalle)
-
-```bash
-git clone <tu-repo>/clawd-desktop
-cd clawd-desktop
-./install.sh
-```
-
-El instalador abre un **menú** que:
-
-1. **Comprueba dependencias** e intenta instalarlas con tu gestor (`pacman`/`apt`/`dnf`).
-2. **Detecta Ollama**; si no está, ofrece instalarlo.
-3. **Recomienda un modelo** según tu RAM y permite elegir otro.
-4. Copia la app, crea el servicio de usuario y el autostart, y la arranca.
-
-Opciones del menú: instalar, elegir modelo, comprobar dependencias, ver estado, desinstalar.
-
-## Uso
-
-Escribe en la barra de abajo:
-
-- Preguntas libres → responde el modelo (local).
-- `abre youtube` / `spotify` / `terminal` / `archivos` / `navegador` / `calculadora`
-- `busca <tema>` o `investiga <tema>` → abre el navegador
-- `sube/baja volumen`, `captura`, `bloquea`, `cuantos juegan`, `ayuda`
-- `! <orden>` → se la pasa al **agente**, que sí puede tocar tu PC
-- Palabras como `audita`, `pentest` o `seguridad` van solas al agente con las **skills Hermes/Strix**
-
-Interacción: **pasar el cursor** (la acaricias), **clic y arrastrar** para moverla, **clic derecho** para cerrarla.
-
-## Voz (TTS opcional)
-
-Clawd puede **hablar** lo que responde. Backends, en orden de calidad (Piper es el que suena bien):
-
-| Backend | Peso | Calidad | Notas |
+| Motor | Peso | Calidad | Cómo activarlo |
 |---|---|---|---|
-| **ElevenLabs** | nube (API) | **la mejor** | requiere clave; `MASCOT_TTS=eleven` |
-| **Piper** | ~180 MB (onnxruntime + voz) | natural | recomendado offline; `MASCOT_TTS=piper` |
-| espeak-ng | 0 (ya instalado) | robótica | respaldo sin instalar nada |
-| **Pocket-TTS** | ~2 GB (arrastra PyTorch) | muy buena + clona voz | `pip install "pocket-tts[audio]"` |
+| ElevenLabs | nube | la mejor | clave en `~/.config/clawd/eleven.key` o `MASCOT_ELEVEN_KEY` |
+| Piper | ~180 MB | natural, offline | `MASCOT_TTS=piper` |
+| espeak-ng | ya instalado | robótica | respaldo automático |
+| Pocket-TTS | ~2 GB | muy buena, clona voz | `pip install "pocket-tts[audio]"` |
 
-Se autodetecta: **ElevenLabs** si hay clave (la mejor, nube), si no **Piper** (natural, offline), si no `espeak-ng` (robótica).
+Con `MASCOT_TTS=auto` usa ElevenLabs si hay clave, si no Piper, y si no espeak-ng.
 
-### ElevenLabs (opcional, la mejor voz)
+## Configuración
 
-Guarda tu clave en `~/.config/clawd/eleven.key` (permisos 600) o define `MASCOT_ELEVEN_KEY`. Ajusta la voz con `MASCOT_ELEVEN_VOICE` (id de voz) y el modelo con `MASCOT_ELEVEN_MODEL` (por defecto `eleven_multilingual_v2`, habla español). Si falla o no hay clave, cae a Piper sin que se note. Controla con `MASCOT_TTS=auto|espeak|piper|pocket|off`. Comandos en la mascota: `calla` y `habla`.
+Todo se ajusta con variables de entorno o en `~/.config/clawd/profile.env`. Los perfiles de [`packages/normal`](packages/normal) y [`packages/optimized`](packages/optimized) traen valores listos.
 
-## Cómo está hecho
+| Variable | Por defecto | Para qué |
+|---|---|---|
+| `MASCOT_OLLAMA_MODEL` | `qwen2.5:1.5b` | Modelo que usa |
+| `MASCOT_API` | `auto` | `auto` (cadena de proveedores), `ollama` o `nvidia` (modo antiguo) |
+| `MASCOT_OLLAMA` | `http://localhost:11434` | Dirección de Ollama |
+| `MASCOT_RAM_GUARD` | `on` | Regulador de RAM |
+| `MASCOT_TTS` | `auto` | `auto`, `eleven`, `piper`, `pocket`, `espeak` u `off` |
+| `MASCOT_USER_NAME` | tu nombre de usuario del sistema | Cómo te llama Clawd |
+| `MASCOT_BROWSER`, `MASCOT_TERMINAL`, `MASCOT_FILES` | se detectan solos | Apps que abre |
+| `MASCOT_OPENCODE`, `MASCOT_AGENT_MODEL` | `opencode` del PATH | Agente para las órdenes con `!` |
 
-- Sprite pixel-art **original** de Claude Code (mismo que la terminal), reconstruido en cairo.
-- Estados: `idle`, `code` (sentado teclenado), `work`, `think`, `sleep`, `music`, `happy`.
-- Sensores: `xprintidle` (sueño), `playerctl` (audio), tiempo de inactividad de OpenCode (trabajo), RCON de Minecraft (jugadores).
+## Estructura
 
-## Contribuidores
+| Ruta | Qué es |
+|---|---|
+| [`packages/mascot/claude-mascot.py`](packages/mascot/claude-mascot.py) | La mascota (GTK 3 + cairo) |
+| [`packages/mascot/clawd/`](packages/mascot/clawd) | `core` (estado y alertas), `bridge` (hooks, statusline y CLI), `ipc`, `agent`, `guard`, `providers`, `council`, `extensions`, `onboarding`, `panel`, `panel_more`, `notify` |
+| [`packages/mascot/skills/`](packages/mascot/skills) | Skills en español para Claude Code |
+| [`get.sh`](get.sh) | Instalación en una línea |
+| [`packages/mascot/tests/`](packages/mascot/tests) | Tests sin GTK, con un `claude` falso |
+| [`packages/suite`](packages/suite) | Instalador de terminal, instalador web opcional y LobeChat |
+| [`packages/normal`](packages/normal), [`packages/optimized`](packages/optimized) | Perfiles de configuración |
 
-Ver [CONTRIBUTORS.md](CONTRIBUTORS.md). Autor: **Adriyache32**. Contribución de IA: **OpenCode**.
+```bash
+python3 -m unittest discover -s packages/mascot/tests
+```
+
+## Contribuir
+
+Los issues y pull requests son bienvenidos. Ver [CONTRIBUTORS.md](CONTRIBUTORS.md) y [CHANGELOG.md](CHANGELOG.md). Autor y mantenedor: **Adriyache32**.
 
 ## Licencia
 
-MIT. Clawd es un personaje de Anthropic; este proyecto es un homenaje no oficial.
+[MIT](LICENSE).
