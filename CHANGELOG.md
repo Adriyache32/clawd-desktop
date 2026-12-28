@@ -1,5 +1,18 @@
 # Cambios
 
+## 6.0.0
+
+Tres agentes, un solo comando, y el relleno fuera.
+
+- `clawd connect` detecta y conecta Claude Code, OpenCode y Codex. `--dry-run` muestra lo que haría; `clawd disconnect` revierte.
+- `clawd doctor`: tabla con agente, instalado, conectado y ruta, más el estado de la mascota.
+- OpenCode y Codex se leen desde sus archivos locales: no se escribe nada en su configuración.
+- NOTICE: el MIT cubre el código, no el personaje de Anthropic ni sus marcas.
+- Copy sin relleno: fuera «se configura sola», «super poder», «la mejor» y «sin que se note». El modo pasa a llamarse «autónomo».
+- El «Consejo» deja de tener presidenta; habla de síntesis.
+- Descripciones de las 7 skills reescritas, con los disparadores intactos.
+- 11 tests nuevos.
+
 ## 5.1.0
 
 Voz gratis de ElevenLabs.

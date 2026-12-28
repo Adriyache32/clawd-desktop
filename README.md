@@ -71,8 +71,11 @@ El instalador hace todo solo:
 Si ya tienes Clawd instalada:
 
 ```bash
-clawd install               # conecta Claude Code (hooks + statusline)
-clawd install --approvals   # además, aprueba permisos desde la burbuja
+clawd doctor                # qué agente está instalado y conectado
+clawd connect               # conecta el agente que encuentre
+clawd connect claude        # solo Claude Code (hooks + statusline, con respaldo)
+clawd connect --dry-run     # muestra qué escribiría, sin tocar nada
+clawd disconnect claude     # revierte lo que escribió
 clawd status                # qué ve Clawd ahora mismo
 clawd demo                  # simula una sesión sin gastar tokens
 clawd --panel               # abre el Centro de mando
@@ -86,6 +89,17 @@ clawd super on              # modo autónomo (reversible con off)
 ```
 
 Reinicia tus sesiones de Claude Code después de conectar.
+
+### Agentes
+
+| Agente | Cómo lo vigila Clawd | Toca su configuración |
+|---|---|---|
+| **Claude Code** | Hooks y statusline en `~/.claude/settings.json` | Sí, con respaldo y `disconnect` |
+| **OpenCode** | Lee su base local; no necesita plugin | No |
+| **Codex** | Lee sus sesiones JSONL | No |
+
+`clawd doctor` muestra el estado de los tres en una tabla.
+
 
 ## Cómo funciona
 

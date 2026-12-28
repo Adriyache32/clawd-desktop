@@ -15,7 +15,10 @@ Uso:
   clawd-bridge council "<pregunta>"         # varias IA opinan y una sintetiza
   clawd-bridge ext              # plugins, servidores MCP y skills instalados
   clawd-bridge ext pack <esencial|equipo|seguridad|web|super>
-  clawd-bridge super on|off     # modo Modo autónomo
+  clawd-bridge super on|off     # modo autónomo
+  clawd-bridge connect [agente] [--dry-run]   # conecta Claude Code, OpenCode o Codex
+  clawd-bridge disconnect [agente]
+  clawd-bridge doctor           # qué agente está instalado y conectado
 
 Reglas de oro: es rápido, solo usa la biblioteca estándar y NUNCA rompe Claude
 Code. Si la mascota no está abierta, los eventos se descartan en silencio y la
@@ -447,6 +450,65 @@ def cli_more(sub: str, args: list[str]) -> int:
     return 2
 
 
+# --------------------------------------------------------------------------- agentes
+
+def cmd_connect(args: list[str]) -> int:
+    from clawd import agents as A
+    dry = "--dry-run" in args or "-n" in args
+    wanted = [a for a in args if not a.startswith("-")] or ["auto"]
+    keys = list(A.AGENTS) if "auto" in wanted else wanted
+    for key in keys:
+        try:
+            agent = A.get(key)
+        except KeyError as exc:
+            print(exc)
+            return 2
+        if not agent.installed():
+            print(f"{agent.name}: no está instalado ({agent.exe} no aparece en el PATH).")
+            continue
+        if agent.kind == "hooks":
+            if dry:
+                print(f"{agent.name}: escribiría hooks y statusline en {agent.path}")
+                continue
+            install(approvals="--approvals" in args)
+            print(f"{agent.name}: conectado por hooks en {agent.path}")
+        else:
+            print(f"{agent.name}: conectado, {agent.detail}")
+        if not dry:
+            A.mark(key, True)
+    return 0
+
+
+def cmd_disconnect(args: list[str]) -> int:
+    from clawd import agents as A
+    wanted = [a for a in args if not a.startswith("-")] or list(A.AGENTS)
+    for key in wanted:
+        try:
+            agent = A.get(key)
+        except KeyError as exc:
+            print(exc)
+            return 2
+        if agent.kind == "hooks":
+            uninstall()
+            print(f"{agent.name}: desconectado, tu configuración quedó como estaba.")
+        else:
+            print(f"{agent.name}: no se toca su configuración; Clawd deja de leerla.")
+        A.mark(key, False)
+    return 0
+
+
+def cmd_doctor() -> int:
+    from clawd import agents as A
+    rows = [A.state(key) for key in A.AGENTS]
+    print(f"{'agente':<14}{'instalado':<11}{'conectado':<12}detalle")
+    for r in rows:
+        print(f"{r['name']:<14}{'sí' if r['installed'] else 'no':<11}"
+              f"{'sí' if r['connected'] else 'no':<12}{r['detail']}")
+    running = bool(ipc.send({"kind": "ping"}, want_reply=True))
+    print(f"\nmascota: {'abierta' if running else 'cerrada'} · socket: {ipc.socket_path()}")
+    return 0
+
+
 # --------------------------------------------------------------------------- main
 
 def main(argv: list[str] | None = None) -> int:
@@ -461,6 +523,12 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_guard()
     except Exception:  # noqa: BLE001 - nunca rompemos Claude Code
         return 0
+    if sub == "connect":
+        return cmd_connect(argv[1:])
+    if sub == "disconnect":
+        return cmd_disconnect(argv[1:])
+    if sub == "doctor":
+        return cmd_doctor()
     if sub == "install":
         install(approvals="--approvals" in argv, statusline="--no-statusline" not in argv)
         st = status()
