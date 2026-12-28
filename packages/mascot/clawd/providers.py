@@ -111,6 +111,15 @@ OLLAMA_PICKS = [
     (0, "qwen2.5:1.5b", "liviano para equipos chicos"),
 ]
 
+# Modelos para programar. Se elige por RAM libre, no por RAM total: el equipo
+# tiene que poder cargar el modelo sin quedarse sin memoria. El 3b de
+# qwen2.5-coder queda fuera a propósito: su licencia es solo de investigación.
+CODER_MODELS = [
+    {"model": "qwen2.5-coder:0.5b", "size_mb": 397, "license": "Apache-2.0", "min_free_gb": 0.0},
+    {"model": "qwen2.5-coder:1.5b", "size_mb": 986, "license": "Apache-2.0", "min_free_gb": 1.6},
+    {"model": "qwen2.5-coder:7b", "size_mb": 4685, "license": "Apache-2.0", "min_free_gb": 5.5},
+]
+
 
 # --------------------------------------------------------------------------- claves
 
@@ -304,12 +313,82 @@ def total_ram_gb() -> float:
     return 8.0
 
 
+def available_ram_gb() -> float:
+    try:
+        for line in open("/proc/meminfo"):
+            if line.startswith("MemAvailable"):
+                return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return total_ram_gb()
+
+
 def ollama_pick(ram_gb: float | None = None) -> tuple[str, str]:
     ram = total_ram_gb() if ram_gb is None else ram_gb
     for need, model, why in OLLAMA_PICKS:
         if ram >= need:
             return model, why
     return OLLAMA_PICKS[-1][1], OLLAMA_PICKS[-1][2]
+
+
+def coder_pick(free_gb: float | None = None) -> dict:
+    """Modelo coder que cabe en la RAM disponible ahora mismo."""
+    free = available_ram_gb() if free_gb is None else free_gb
+    chosen = CODER_MODELS[0]
+    for item in CODER_MODELS:
+        if free >= item["min_free_gb"]:
+            chosen = item
+    return dict(chosen)
+
+
+def coder_plan(free_gb: float | None = None, installed: list[str] | None = None) -> dict:
+    info = coder_pick(free_gb)
+    have = ollama_models() if installed is None else installed
+    info["installed"] = info["model"] in have
+    info["free_gb"] = round(available_ram_gb() if free_gb is None else free_gb, 1)
+    return info
+
+
+def coder_announcement(spec: dict) -> str:
+    return (f"Modelo para programar: {spec['model']}\n"
+            f"  Tamaño: {spec.get('size_mb', 0)} MB\n"
+            f"  Licencia: {spec.get('license', 'desconocida')}\n"
+            "  Origen: Ollama, local y sin cuenta")
+
+
+def _pull_request(model: str) -> dict:
+    body = json.dumps({"model": model, "stream": False}).encode()
+    req = urllib.request.Request(f"{OLLAMA}/api/pull", data=body, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=1800) as r:
+        return json.load(r)
+
+
+def ollama_pull(model: str) -> tuple[bool, str]:
+    try:
+        raw = _pull_request(model)
+    except Exception as exc:  # noqa: BLE001
+        return False, _friendly("ollama", exc)
+    if isinstance(raw, dict) and raw.get("error"):
+        return False, str(raw["error"])
+    return True, f"{model} descargado."
+
+
+def download_coder(model: str, progress=None) -> tuple[bool, str]:
+    spec = next((c for c in CODER_MODELS if c["model"] == model), None)
+    if not spec:
+        return False, f"Modelo coder desconocido: {model}"
+    say = progress or (lambda _m: None)
+    say(coder_announcement(spec))
+    say(f"Descargando {model}…")
+    return ollama_pull(model)
+
+
+def release_ollama(model: str, keep_alive: str = "30s") -> None:
+    """Deja el modelo con un keep_alive corto para que libere RAM pronto."""
+    try:
+        _request(f"{OLLAMA}/api/generate", {"model": model, "prompt": "", "keep_alive": keep_alive}, timeout=10)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def usable(provider: str) -> bool:
@@ -385,6 +464,8 @@ def chat(provider: str, model: str, messages: list, max_tokens: int = 400, tempe
         text = re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
         if not text:
             raise ProviderError("respuesta vacía")
+        if provider == "ollama":
+            release_ollama(model)
         return text
     except ProviderError:
         raise

@@ -14,4 +14,4 @@ Módulos:
 - panel_more: páginas del panel (Bienvenida, Tutorial, Consejo, Modelos, Extensiones, Guardián)
 """
 
-__version__ = "5.0.0"
+__version__ = "6.2.0"

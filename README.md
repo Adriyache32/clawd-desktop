@@ -234,6 +234,15 @@ Las claves se guardan en `~/.config/clawd/keys.json` con permisos 0600. Los lím
 
 El instalador recomienda uno según tu RAM. Cualquier otro modelo de Ollama también sirve: elige **Otro** y escribe su nombre.
 
+Para programar, `clawd models --coder` elige por RAM **libre** (no por la total), muestra tamaño y licencia antes de bajar nada y lo deja como cerebro:
+
+```bash
+clawd models --coder              # recomienda y configura
+clawd models --coder --download   # anuncia tamaño/licencia y descarga
+```
+
+Con 7 GB de RAM y 2 GB libres elige `qwen2.5-coder:1.5b` (986 MB, Apache-2.0). El `3b` queda fuera por licencia de investigación. Tras cada respuesta deja el modelo con `keep_alive: 30s` para liberar RAM. Medidas reproducibles en [docs/measurements.md](docs/measurements.md).
+
 | Modelo | RAM en uso | Nivel |
 |---|---|---|
 | `qwen2.5:0.5b` | ~0.4 GB | ★☆☆☆☆ muy básico |

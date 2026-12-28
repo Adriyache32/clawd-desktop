@@ -1,5 +1,16 @@
 # Cambios
 
+## 6.2.0
+
+Modelo local para programar, elegido por RAM libre.
+
+- `clawd models --coder`: recomienda `qwen2.5-coder` según `MemAvailable` y lo deja configurado como cerebro (`brain` + `coder_model`).
+- Tabla `CODER_MODELS`: `0.5b` (397 MB), `1.5b` (986 MB) o `7b` (4685 MB), todos Apache-2.0; `3b` excluido por licencia de investigación.
+- `--download` anuncia modelo, tamaño, licencia y origen antes de descargar; sin el flag no baja nada.
+- `keep_alive: 30s` al terminar cada respuesta de Ollama (`release_ollama`).
+- `docs/measurements.md`: RSS medido en esta máquina (runner 1120.8 MB; descargado tras 35 s) y comandos para repetirlo.
+- 11 tests nuevos.
+
 ## 6.1.0
 
 Extensiones en el agente que uses.

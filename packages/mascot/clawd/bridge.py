@@ -11,6 +11,7 @@ Uso:
   clawd-bridge demo             # envía eventos de ejemplo a la mascota
   clawd-bridge setup [--auto] [--plugins]   # detecta tu equipo y deja todo listo
   clawd-bridge models           # modelos recomendados (locales y gratis en la nube)
+  clawd-bridge models --coder [--download]  # modelo local para programar
   clawd-bridge key <proveedor> <clave>      # guarda una clave gratis (0600)
   clawd-bridge council "<pregunta>"         # varias IA opinan y una sintetiza
   clawd-bridge ext list [agente]  # plugins, MCP y skills por agente
@@ -400,6 +401,8 @@ def cli_more(sub: str, args: list[str]) -> int:
             print(f"  {'✓' if ok else '·'} {text}")
         return 0
     if sub in ("models", "recommend"):
+        if "--coder" in args:
+            return cmd_models_coder(cfg, args)
         recs = P.recommend(prefer_local=cfg.get("prefer_local", True))
         print("Modelos recomendados (el primero es el que usa Clawd):")
         for i, r in enumerate(recs, 1):
@@ -444,6 +447,24 @@ def cli_more(sub: str, args: list[str]) -> int:
     if sub == "ext":
         return cmd_ext(args)
     return 2
+
+
+def cmd_models_coder(cfg: dict, args: list[str]) -> int:
+    from clawd import providers as P
+    info = P.coder_plan()
+    print(P.coder_announcement(info))
+    cfg = {**cfg, "brain": {"provider": "ollama", "model": info["model"]}, "coder_model": info["model"]}
+    save_config(cfg)
+    if info["installed"]:
+        print(f"✓ {info['model']} ya está instalado y configurado como cerebro.")
+        return 0
+    if "--download" in args:
+        ok, msg = P.download_coder(info["model"], progress=print)
+        print(("✓ " if ok else "✗ ") + msg)
+        return 0 if ok else 1
+    print(f"No está descargado. Para bajarlo ({info['size_mb']} MB, {info['license']}): "
+          "clawd models --coder --download")
+    return 0
 
 
 def cmd_ext(args: list[str]) -> int:
