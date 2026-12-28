@@ -1,5 +1,15 @@
 # Cambios
 
+## 5.1.0
+
+Voz gratis de ElevenLabs.
+
+- Nuevo motor `MASCOT_TTS=free`: usa el router [`free-elevenlabs`](https://github.com/free-elevenlabs/free-elevenlabs) (Apache-2.0) en `127.0.0.1:8790`, que junta las capas gratuitas de Google y Azure, las voces de Edge sin cuenta y las locales de Kokoro/Piper. Sin clave y con 5,5 M de caracteres al mes.
+- En `auto` entra justo después de ElevenLabs con clave y antes de Piper; si el servidor no responde, la cadena sigue igual que antes.
+- Voz por defecto `es-MX-DaliaNeural`; `MASCOT_FREE_VOICE`, `MASCOT_FREE_URL`, `MASCOT_FREE_MODEL` y `MASCOT_FREE_AUTOSTART` para ajustarla.
+- La reproducción de MP3 queda en `_play_mp3()`, compartida con ElevenLabs (mpv, ffplay o mpg123).
+- 7 tests nuevos (`tests/test_voz_gratis.py`).
+
 ## 5.0.1
 
 Arreglos para Wayland y para la línea de comandos.

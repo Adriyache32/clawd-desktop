@@ -256,11 +256,30 @@ Medido con `ps -o rss` en reposo y con el pico que reporta systemd (`Memory peak
 | Motor | Peso | Calidad | Cómo activarlo |
 |---|---|---|---|
 | ElevenLabs | nube | la mejor | clave en `~/.config/clawd/eleven.key` o `MASCOT_ELEVEN_KEY` |
+| **ElevenLabs gratis** ([`free-elevenlabs`](https://github.com/free-elevenlabs/free-elevenlabs)) | 0 (router local) | natural, sin clave | `uv tool install git+https://github.com/free-elevenlabs/free-elevenlabs` y `free-elevenlabs serve` |
 | Piper | ~180 MB | natural, offline | `MASCOT_TTS=piper` |
 | espeak-ng | ya instalado | robótica | respaldo automático |
 | Pocket-TTS | ~2 GB | muy buena, clona voz | `pip install "pocket-tts[audio]"` |
 
-Con `MASCOT_TTS=auto` usa ElevenLabs si hay clave, si no Piper, y si no espeak-ng.
+Con `MASCOT_TTS=auto` usa ElevenLabs si hay clave, si no el router gratis, si no Piper, y si no espeak-ng.
+
+### ElevenLabs gratis (5.5 M de caracteres al mes, $0)
+
+El router [`free-elevenlabs`](https://github.com/free-elevenlabs/free-elevenlabs) (Apache-2.0) expone una API compatible con OpenAI delante de las capas gratuitas de Google y Azure, más voces locales (Kokoro, Piper) y las voces de Edge sin cuenta. Clawd habla con él en `http://127.0.0.1:8790/v1/audio/speech`.
+
+```bash
+uv tool install git+https://github.com/free-elevenlabs/free-elevenlabs
+free-elevenlabs serve          # queda en 127.0.0.1:8790
+# opcional: claves gratuitas propias para las capas neuronales
+export GOOGLE_TTS_API_KEY=...  # +1 M caracteres Neural2/mes
+export AZURE_SPEECH_KEY=...    # +500 k caracteres neuronales/mes
+```
+
+- Voz por defecto: `es-MX-DaliaNeural` (`MASCOT_FREE_VOICE` para cambiarla; también acepta alias tipo `alloy` o `kokoro:af_heart`).
+- Con `MASCOT_TTS=free` Clawd arranca el servidor sola si el binario está instalado.
+- `MASCOT_FREE_AUTOSTART=1` hace lo mismo en modo `auto`.
+- Si el servidor no responde, cae a Piper y luego a espeak-ng sin que se note.
+- Nota de derechos: Edge-TTS es un endpoint no oficial y su uso comercial es dudoso; Kokoro y Piper son libres. El router etiqueta cada respuesta.
 
 ## Configuración
 
@@ -272,7 +291,11 @@ Todo se ajusta con variables de entorno o en `~/.config/clawd/profile.env`. Los 
 | `MASCOT_API` | `auto` | `auto` (cadena de proveedores), `ollama` o `nvidia` (modo antiguo) |
 | `MASCOT_OLLAMA` | `http://localhost:11434` | Dirección de Ollama |
 | `MASCOT_RAM_GUARD` | `on` | Regulador de RAM |
-| `MASCOT_TTS` | `auto` | `auto`, `eleven`, `piper`, `pocket`, `espeak` u `off` |
+| `MASCOT_TTS` | `auto` | `auto`, `eleven`, `free`, `piper`, `pocket`, `espeak` u `off` |
+| `MASCOT_FREE_URL` | `http://127.0.0.1:8790` | Router free-elevenlabs |
+| `MASCOT_FREE_VOICE` | `es-MX-DaliaNeural` | Voz del router gratis |
+| `MASCOT_FREE_MODEL` | `tts-1` | `tts-1` (routing automático) o un proveedor (`edge`, `kokoro`, `piper`, `google`, `azure`) |
+| `MASCOT_FREE_AUTOSTART` | `0` | `1` arranca el servidor solo en modo `auto` |
 | `MASCOT_USER_NAME` | tu nombre de usuario del sistema | Cómo te llama Clawd |
 | `MASCOT_BROWSER`, `MASCOT_TERMINAL`, `MASCOT_FILES` | se detectan solos | Apps que abre |
 | `MASCOT_OPENCODE`, `MASCOT_AGENT_MODEL` | `opencode` del PATH | Agente para las órdenes con `!` |

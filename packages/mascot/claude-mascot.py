@@ -53,6 +53,11 @@ TTS = os.environ.get("MASCOT_TTS", "auto")
 ELEVEN_KEY_FILE = HOME / ".config" / "clawd" / "eleven.key"
 ELEVEN_VOICE = os.environ.get("MASCOT_ELEVEN_VOICE", "21m00Tcm4TlvDq8ikWAM")
 ELEVEN_MODEL = os.environ.get("MASCOT_ELEVEN_MODEL", "eleven_multilingual_v2")
+# Voz gratis: router free-elevenlabs (OpenAI-compatible, Apache-2.0) en local.
+FREE_URL = os.environ.get("MASCOT_FREE_URL", "http://127.0.0.1:8790").rstrip("/")
+FREE_VOICE = os.environ.get("MASCOT_FREE_VOICE", "es-MX-DaliaNeural")
+FREE_MODEL = os.environ.get("MASCOT_FREE_MODEL", "tts-1")
+FREE_AUTOSTART = os.environ.get("MASCOT_FREE_AUTOSTART", "0") == "1"
 NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions"
 NVIDIA_KEY_FILE = HOME / ".config" / "clawd" / "nvidia.key"
 API = os.environ.get("MASCOT_API", "auto")  # auto|ollama|nvidia
@@ -480,6 +485,31 @@ def eleven_key() -> str:
     return key
 
 
+def _play_mp3(audio: bytes) -> bool:
+    """Reproduce un MP3 desde memoria con el primer reproductor disponible."""
+    if not audio:
+        return False
+    tmp = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"clawd-{os.getpid()}.mp3"
+    try:
+        tmp.write_bytes(audio)
+    except OSError:
+        return False
+    played = False
+    for player in (["mpv", "--no-video", "--really-quiet"],
+                   ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"],
+                   ["mpg123", "-q"]):
+        if shutil.which(player[0]):
+            try:
+                subprocess.run([*player, str(tmp)], timeout=60,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                played = True
+            except Exception:  # noqa: BLE001
+                played = False
+            break
+    tmp.unlink(missing_ok=True)
+    return played
+
+
 def eleven_say(text: str) -> bool:
     """Voz de nube de ElevenLabs. Devuelve False si no hay clave o falla."""
     key = eleven_key()
@@ -495,17 +525,50 @@ def eleven_say(text: str) -> bool:
             audio = r.read()
     except Exception:  # noqa: BLE001
         return False
-    tmp = Path(os.environ.get("XDG_RUNTIME_DIR", "/tmp")) / f"clawd-{os.getpid()}.mp3"
-    tmp.write_bytes(audio)
-    for player in (["mpv", "--no-video", "--really-quiet"],
-                   ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"],
-                   ["mpg123", "-q"]):
-        if shutil.which(player[0]):
-            subprocess.run([*player, str(tmp)], timeout=60,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            break
-    tmp.unlink(missing_ok=True)
-    return True
+    return _play_mp3(audio)
+
+
+def free_available(timeout: float = 1.5) -> bool:
+    """True si el router free-elevenlabs responde en FREE_URL."""
+    try:
+        with urllib.request.urlopen(f"{FREE_URL}/v1/models", timeout=timeout) as r:
+            return r.status == 200
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def free_start() -> bool:
+    """Arranca `free-elevenlabs serve` en segundo plano si está instalado."""
+    exe = shutil.which("free-elevenlabs") or str(HOME / ".local" / "bin" / "free-elevenlabs")
+    if not Path(exe).exists():
+        return False
+    try:
+        subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+    except Exception:  # noqa: BLE001
+        return False
+    for _ in range(20):          # hasta ~4 s
+        time.sleep(0.2)
+        if free_available(timeout=0.4):
+            return True
+    return False
+
+
+def free_say(text: str) -> bool:
+    """Voz gratis con el router free-elevenlabs (Google/Azure/Edge/Kokoro/Piper, sin clave)."""
+    if not free_available(timeout=1.0):
+        if not (FREE_AUTOSTART or TTS == "free") or not free_start():
+            return False
+    body = json.dumps({"input": text, "voice": FREE_VOICE, "model": FREE_MODEL,
+                       "response_format": "mp3"}).encode()
+    req = urllib.request.Request(f"{FREE_URL}/v1/audio/speech", data=body,
+                                 headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=90) as r:
+            audio = r.read()
+    except Exception:  # noqa: BLE001
+        return False
+    return _play_mp3(audio)
 
 
 def _say_worker(text: str) -> None:
@@ -515,6 +578,11 @@ def _say_worker(text: str) -> None:
     try:
         if TTS == "eleven" or (TTS == "auto" and eleven_key()):
             if eleven_say(text):
+                return
+        # Voz gratis (router free-elevenlabs): va antes que Piper salvo que
+        # el usuario pida explícitamente Piper, espeak o Pocket.
+        if TTS in ("auto", "free", "eleven"):
+            if free_say(text):
                 return
         if TTS in ("auto", "pocket") and importlib.util.find_spec("pocket_tts"):
             subprocess.run(["python3", "-c",
