@@ -853,7 +853,9 @@ class Clawd(Gtk.Window):
             self.panel.refresh()
         # notificación de escritorio cuando termina
         if m.state in ("done", "failed", "cancelled", "rejected"):
-            nivel = "ok" if m.state == "done" else "crit"
+            # Las notificaciones críticas quedan fijas en el escritorio; para
+            # fallos de misión basta aviso normal que se retira solo.
+            nivel = "ok" if m.state == "done" else "warn"
             notify.desktop(
                 f"Misión {m.state}", f"{m.app}: {m.title}", nivel, ICON)
 

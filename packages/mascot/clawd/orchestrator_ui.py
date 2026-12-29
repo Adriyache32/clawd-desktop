@@ -63,6 +63,16 @@ class SpriteAvatar(Gtk.DrawingArea):
         alloc = self.get_allocation()
         w, h = alloc.width, alloc.height
         cx, cy = w / 2, h / 2
+        # Disco marfil translúcido: da contraste a las siluetas oscuras y
+        # evita que los sprites se pierdan sobre el fondo tinta del panel.
+        r = w / 2 - 2
+        cr.set_source_rgba(0.925, 0.910, 0.863, 0.14)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.fill()
+        cr.set_source_rgba(0.663, 0.780, 0.820, 0.55)
+        cr.set_line_width(1.1)
+        cr.arc(cx, cy, r, 0, 2 * math.pi)
+        cr.stroke()
         # halo teal suave
         grad = cairo.RadialGradient(cx, cy, 2, cx, cy, w / 2)
         grad.add_color_stop_rgba(0, 0.23, 0.50, 0.59, 0.30)

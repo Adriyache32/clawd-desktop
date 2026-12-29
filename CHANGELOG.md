@@ -1,5 +1,10 @@
 # Cambios
 
+## 6.6.1
+
+- Contraste de los avatares sprite en el panel: disco marfil translúcido y aro teal pálido para que las siluetas de los mini agentes destaquen sobre la paleta tinta.
+- Los avisos de fallo de misión usan prioridad normal (no crítica) para no quedar fijos en el escritorio.
+
 ## 6.6.0
 
 Orquestador de agentes: Clawd abre y dirige agentes y apps, con permisos tipo Android.
