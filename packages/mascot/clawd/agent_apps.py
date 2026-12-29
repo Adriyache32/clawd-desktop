@@ -7,6 +7,7 @@ o qué URL tiene, y los permisos que pide.
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import time
 import uuid
@@ -18,6 +19,21 @@ from pathlib import Path
 DATA = Path(__import__("os").environ.get("CLAWD_DATA",
      str(Path.home() / ".local" / "share" / "clawd")))
 APPS_FILE = DATA / "agent_apps.json"
+
+EXTRA_BIN_DIRS = (".npm-global/bin", ".opencode/bin", ".local/bin", ".cargo/bin")
+
+
+def find_executable(command: str) -> str | None:
+    """Localiza un CLI aunque el servicio systemd no traiga los binarios del usuario en PATH."""
+    found = shutil.which(command)
+    if found:
+        return found
+    home = Path.home()
+    for rel in EXTRA_BIN_DIRS:
+        candidate = home / rel / command
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return str(candidate)
+    return None
 
 
 @dataclass
@@ -153,7 +169,7 @@ class AgentAppStore:
     def refresh_installed(self) -> None:
         for a in self.apps:
             if a.app_type == "cli" and a.command:
-                a.installed = shutil.which(a.command) is not None
+                a.installed = find_executable(a.command) is not None
 
     def stats(self) -> dict:
         total = len(self.apps)

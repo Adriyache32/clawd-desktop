@@ -50,7 +50,21 @@ OPENCODE = os.environ.get("MASCOT_OPENCODE") or shutil.which("opencode") or str(
 AGENT_MODEL = os.environ.get("MASCOT_AGENT_MODEL", "")  # vacío = modelo por defecto de OpenCode
 OLLAMA = os.environ.get("MASCOT_OLLAMA", "http://localhost:11434")
 OLLAMA_MODEL = os.environ.get("MASCOT_OLLAMA_MODEL", "qwen2.5:1.5b")
-ORANGE = (0.851, 0.467, 0.341)
+# Paleta Hallownest / Hollow Knight (2026): tinta profunda #13171a,
+# capa teal #235065, marfil hueso #ece8dc y brillo pálido #a9c7d1.
+# Sin naranja, sin gris muerto, sin colores infantiles.
+INK = (0.075, 0.090, 0.102)        # #13171a tinta del Reino
+TEAL = (0.137, 0.314, 0.396)       # #235065 capa
+IVORY = (0.925, 0.910, 0.863)      # #ece8dc hueso / ojos
+PALE = (0.663, 0.780, 0.820)       # #a9c7d1 brillo pálido
+# Aliases para el resto de la UI (burbuja, permisos, panel)
+ORANGE = TEAL
+ORANGE_DARK = (0.09, 0.22, 0.28)
+ORANGE_LIGHT = PALE
+SURFACE = IVORY
+SURFACE_DARK = (0.78, 0.79, 0.77)
+ACCENT_GREEN = PALE
+BORDER = TEAL
 TTS = os.environ.get("MASCOT_TTS", "auto")
 ELEVEN_KEY_FILE = HOME / ".config" / "clawd" / "eleven.key"
 ELEVEN_VOICE = os.environ.get("MASCOT_ELEVEN_VOICE", "21m00Tcm4TlvDq8ikWAM")
@@ -71,20 +85,11 @@ RAM_GUARD = os.environ.get("MASCOT_RAM_GUARD", "on") == "on"
 W, H = 360, 400
 SLEEP_AFTER_MS = 8 * 60 * 1000
 
-TORSO = (10, 0, 60, 40, "#D9835F")
-EYE_L, EYE_R = (16, 6, 8, 8), (56, 6, 8, 8)
-EYES_H = ((15, 10, 4, 4), (19, 6, 4, 4), (23, 10, 4, 4), (55, 10, 4, 4), (59, 6, 4, 4), (63, 10, 4, 4))
-LEGS = (("a", 10), ("b", 27.4), ("a", 44.8), ("b", 62.2))
-LEG_FILL, ARM_FILL = "#C46F4D", "#D9835F"
-ARM_L, ARM_R = (-7, 14, 17, 12), (70, 14, 17, 12)
-SCREEN = [(86, 46, 28, 5), (87.5, 41, 28, 5), (89, 36, 28, 5), (90.5, 31, 28, 5), (92, 26, 28, 5), (93.5, 21, 28, 5)]
-SCREEN_TEXT = [(95, 35), (98, 32), (98, 38), (102, 38), (104, 35), (106, 32), (110, 32), (110, 38), (113, 35)]
-KEYS_BASE = (64, 51, 46, 4, "#5B6B7A")
-KEYS = [(66, 52), (72, 52), (78, 52), (84, 52), (90, 52), (96, 52), (102, 52)]
-HEADPHONES = ((8, -2, 64, 6, "#3B3B42"), (2, 4, 10, 14, "#A9CDC7"), (68, 4, 10, 14, "#A9CDC7"))
-EYE_DARK = (0.14, 0.14, 0.13)
-SCALE = 2.3
-SPRITE_MINX, SPRITE_MAXX = -7, 110
+# Sprites reales recortados de las referencias de Hallownest
+ASSETS = Path(__file__).resolve().parent / "assets" / "sprites"
+CHAR_MAX_W, CHAR_MAX_H = 225, 245   # caja de dibujo del personaje
+CHAR_BASE_Y = 382                   # línea del suelo
+SCALE = 1.0                         # compatibilidad con helpers antiguos
 
 
 
@@ -101,9 +106,83 @@ def _user_name() -> str:
 
 USER_NAME = _user_name()
 
-PHRASES = ["¡Hola! Soy Clawd.", "¿En qué te ayudo?", "¿Programamos algo?", "Aquí estoy, mirando cómo trabajas."]
-PET_PHRASES = ["¡Jeje!", "¡Eso hace cosquillas!", "¡Me moviste!", "¡Hola de nuevo!", "¡Qué lindo!"]
-SLEEP_PHRASES = ["Zzz…", "Soñando con píxeles…", "Cinco minutos más…"]
+PHRASES_IDLE = [
+    "¡Hola! Soy Clawd, tu compañero de escritorio.",
+    "Aquí estoy, mirando cómo trabajas.",
+    "¿En qué te ayudo hoy?",
+    "Todo tranquilo por ahora.",
+    "Cuando necesites algo, ¡chifla!",
+    "Estoy atento, como siempre.",
+    "Nada urgente. ¿Quieres lanzar una misión?",
+    "Listo para cuando quieras empezar.",
+    "Vigilo tus agentes mientras descansas.",
+    "¿Qué vamos a construir hoy?",
+]
+PHRASES_WORKING = [
+    "Claude está trabajando en eso.",
+    "Código en marcha, ¡no lo interrumpas!",
+    "Procesando… dale tiempo.",
+    "El agente está en pleno flujo.",
+    "Compilando ideas en segundo plano.",
+    "Sesión activa, progresando bien.",
+    "Algo bueno se está cociendo ahí.",
+    "Déjalo terminar, ya casi está.",
+]
+PHRASES_WAITING = [
+    "Te está esperando para una decisión.",
+    "Hay un permiso pendiente en la burbuja.",
+    "Toc, toc: te necesito para una decisión.",
+    "Pausado: está a la espera de tu respuesta.",
+    "¿Ves la burbuja? Responde ahí.",
+]
+PHRASES_SLEEP = [
+    "Zzz… durmiendo hasta que me necesites.",
+    "Modo reposo. Despértame con un clic.",
+    "Cinco minutos más… zzz.",
+    "Soñando con píxeles y café.",
+    "Descansando hasta tu próxima orden.",
+]
+PHRASES_ERROR = [
+    "Algo falló. ¿Quieres que lo intente de nuevo?",
+    "Hubo un problema, pero no te preocupes.",
+    "Revisa la burbuja para ver el detalle.",
+    "Se me trabó algo. Inténtalo otra vez.",
+]
+PHRASES_HAPPY = [
+    "¡Todo listo! Tarea completada.",
+    "¡Bien hecho! Eso se ve bien.",
+    "Misión cumplida con éxito.",
+    "¡Eso fue rápido! Bien por ti.",
+    "Excelente, todo en orden.",
+]
+PHRASES_WORRIED = [
+    "Ojo: algo requiere tu atención.",
+    "Hay una alerta activa. Revisa la burbuja.",
+    "Cuidado: revisa ese permiso pendiente.",
+    "Algo no está bien. Échale un vistazo.",
+]
+PHRASES_PET = [
+    "¡Jeje! Eso hace cosquillas.",
+    "¡Me moviste! Gracias.",
+    "¡Hola de nuevo! ¿Qué tal?",
+    "¡Qué lindo! ¿Quieres algo?",
+    "¡Caricias! Me pones contento.",
+]
+PHRASES_SUPER = [
+    "Modo autónomo activado. Voy por todo.",
+    "Super poder encendido. Sin límites.",
+    "Autonomía total. A trabajar.",
+]
+
+PET_PHRASES = [
+    "¡Jeje! Eso hace cosquillas.",
+    "¡Me moviste! Gracias.",
+    "¡Hola de nuevo! ¿Qué tal?",
+    "¡Qué lindo! ¿Quieres algo?",
+    "¡Caricias! Me pones contento.",
+]
+
+PHRASES = PHRASES_IDLE  # por defecto, se rota según estado de ánimo
 HELP = ("Clic en mí abre el Centro de mando. Escribe uso, sesiones o panel para ver Claude Code. "
         "Con '! tarea' se la encargo a Claude Code como agente. 'consejo: pregunta' junta a varias IA; "
         "'modelos', 'guardián', 'modo autónomo' y 'tutorial' abren su página. También: abre youtube/terminal, "
@@ -635,7 +714,8 @@ class Clawd(Gtk.Window):
         self.set_default_size(W, H); self.move(950, 300)
         self.icon_path = ICON
 
-        self.frame = 0; self.blink = False; self.bounce = 0
+        self.frame = 0; self.blink_until = 0.0; self.bounce = 0
+        self._load_sprites()
         self.mode = "idle"; self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
         self.last_sync = None; self.drag = None; self.press = None
         self.quiet_until = 0.0; self.happy_until = 0.0; self.pet_cooldown = 0.0; self.muted_until = 0.0
@@ -891,28 +971,90 @@ class Clawd(Gtk.Window):
         self._type(text, voice)
 
     def _follow(self) -> bool:
-        """Cada segundo: comenta lo que hace Claude si nadie más usa la burbuja."""
-        if self.mode != "idle" or time.monotonic() < self.quiet_until or self.hub.pending:
-            return True
+        """Cada frame: comenta lo que pasa, rota frases y nunca se queda estancado."""
         if not self.cfg.get("follow_claude", True):
             return True
+        # 1) Si hay algo urgente (permisos pendientes), priorizar eso.
+        if self.hub.pending:
+            p = next(iter(self.hub.pending.values()))
+            line = f"Permiso pendiente: {p['tool']} {p['detail']}"
+            if line != self.full_text:
+                self.full_text = line; self.shown = len(line); self.headline_shown = True
+            return True
+        # 2) Si hay una sesión activa, mostrar su estado real.
         line = self.hub.headline()
+        if line:
+            if line != self.full_text:
+                self.full_text = line; self.shown = len(line); self.headline_shown = True
+            return True
+        # 3) Si hay una tarea del agente corriendo, comentar su progreso.
         running = next((t for t in self.queue.tasks if t.status == "running"), None)
-        if not line and running and running.log:
+        if running and running.log:
             line = f"Agente · {short(running.log[-1]['text'], 70)}"
-        if not line and self.activity:
+            if line != self.full_text:
+                self.full_text = line; self.shown = len(line); self.headline_shown = True
+            return True
+        # 4) Si hay actividad detectada de otros agentes, comentarla.
+        if self.activity:
             line = ACT.bubble_line(self.activity)
-        if line and line != self.full_text:
-            self.full_text = line; self.shown = len(line); self.headline_shown = True
-        elif not line and self.headline_shown:
-            self.headline_shown = False
-        # Cuando no hay nada que decir, rotar frase de vez en cuando para no
-        # quedar estancado con el mismo mensaje de hace tiempo.
-        if not line and self.frame % 900 == 0:
-            self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
+            if line != self.full_text:
+                self.full_text = line; self.shown = len(line); self.headline_shown = True
+            return True
+        # 4.5) Misiones del orquestador: avisos, ejecución y resultados reales.
+        orch = getattr(self, "orch", None)
+        if orch:
+            pend = [d for d in orch.disclosure.pending.values() if d.decision in (None, "pending")]
+            if pend:
+                line = f"Aviso: {short(pend[-1].summary(), 76)}"
+                if line != self.full_text:
+                    self.full_text = line; self.shown = len(line); self.headline_shown = True
+                return True
+            running_m = next((x for x in orch.list_missions() if x.state == "running"), None)
+            if running_m:
+                line = f"Orquestando {running_m.app}: {short(running_m.objective, 66)}"
+                if line != self.full_text:
+                    self.full_text = line; self.shown = len(line); self.headline_shown = True
+                return True
+        # 5) Nada urgente: rotar frases nuevas según el estado, cada ~6 s,
+        # sin pisar un texto que se esté escribiendo ni durante silencio.
+        if (self.frame % 120 == 0 and self.mode == "idle"
+                and time.monotonic() > self.quiet_until):
+            frases = [f for f in self._frases_por_estado() if f != getattr(self, "_last_phrase", None)] or self._frases_por_estado()
+            self.full_text = random.choice(frases)
+            self._last_phrase = self.full_text
+            self.shown = len(self.full_text)
+            self.headline_shown = True
         if self.frame % 600 == 0:
             self.hub.prune()
         return True
+
+    def _frases_por_estado(self) -> list[str]:
+        """Devuelve la lista de frases adecuada al estado de ánimo actual."""
+        if self.mood == "worried" or self.mood == "alert":
+            return PHRASES_WORRIED
+        if self.mood == "happy":
+            return PHRASES_HAPPY
+        if self.mood == "sleep":
+            return PHRASES_SLEEP
+        if self.mood == "code":
+            return PHRASES_WORKING
+        return PHRASES_IDLE
+
+    @property
+    def mood(self) -> str:
+        """Estado de ánimo simplificado para elegir frases."""
+        now = time.monotonic()
+        if self.hub.pending or any(s.state == "waiting" for s in self.hub.sessions.values()):
+            return "alert"
+        if now - self.hub.last_error_at < 60:
+            return "worried"
+        if now - self.hub.last_done_at < 8:
+            return "happy"
+        if any(s.state in ("thinking", "tool", "compacting") for s in self.hub.sessions.values()):
+            return "code"
+        if self.idle > SLEEP_AFTER_MS:
+            return "sleep"
+        return "idle"
 
     def _persist(self) -> bool:
         try:
@@ -1021,12 +1163,16 @@ class Clawd(Gtk.Window):
         cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi); cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
         cr.close_path()
 
-    def _bubble_frame(self, cr, bx, by, bw, bh, border=ORANGE) -> None:
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); self._rounded(cr, bx, by, bw, bh, 12); cr.fill_preserve()
-        cr.set_source_rgb(*border); cr.set_line_width(1.6); cr.stroke()
+    def _bubble_frame(self, cr, bx, by, bw, bh, border=PALE) -> None:
+        # halo suave teal, sin borde gris
+        cr.set_source_rgba(*TEAL, 0.22); self._rounded(cr, bx - 2, by - 2, bw + 4, bh + 4, 14); cr.fill()
+        # cuerpo de la burbuja: tinta del Reino
+        cr.set_source_rgba(*INK, 0.96); self._rounded(cr, bx, by, bw, bh, 12); cr.fill_preserve()
+        cr.set_source_rgb(*border); cr.set_line_width(1.2); cr.stroke()
+        # colita hacia el personaje
         cx = W / 2
-        cr.move_to(cx - 9, by + bh); cr.line_to(cx + 2, by + bh + 16); cr.line_to(cx + 9, by + bh)
-        cr.set_source_rgba(0.10, 0.10, 0.10, 0.92); cr.fill_preserve(); cr.set_source_rgb(*border); cr.stroke()
+        cr.move_to(cx - 10, by + bh); cr.line_to(cx + 2, by + bh + 17); cr.line_to(cx + 10, by + bh)
+        cr.set_source_rgba(*INK, 0.96); cr.fill_preserve(); cr.set_source_rgb(*border); cr.stroke()
 
     def _draw_bubble(self, cr) -> None:
         self.buttons = []
@@ -1041,7 +1187,7 @@ class Clawd(Gtk.Window):
         self._bubble_frame(cr, bx, by, bw, bh)
         y = by + 12
         for line in lines:
-            cr.set_source_rgb(*ORANGE); cr.move_to(bx + 13, y); cr.show_text(line); y += 17
+            cr.set_source_rgb(*IVORY); cr.move_to(bx + 13, y); cr.show_text(line); y += 17
 
     def _draw_permission(self, cr, p: dict) -> None:
         """Burbuja con botones: aprobar sin volver a la terminal."""
@@ -1052,10 +1198,10 @@ class Clawd(Gtk.Window):
         bh = 30 + 16 * len(detail) + 18 + 34
         self._bubble_frame(cr, bx, by, bw, bh, col)
         cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_source_rgb(*ORANGE); cr.move_to(bx + 12, by + 20)
+        cr.set_source_rgb(*IVORY); cr.move_to(bx + 12, by + 20)
         cr.show_text(short(f"{p['project']} pide permiso · {p['tool']}", 40))
         cr.select_font_face("DejaVu Sans Mono", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(12); cr.set_source_rgb(0.93, 0.91, 0.88)
+        cr.set_font_size(12); cr.set_source_rgb(*PALE)
         y = by + 38
         for line in detail:
             cr.move_to(bx + 12, y); cr.show_text(line); y += 16
@@ -1084,10 +1230,6 @@ class Clawd(Gtk.Window):
             self.buttons.append((x, y, width, 24, action))
             x += width + gap
 
-    def _rect(self, cr, ox, oy, x, y, w, h, color) -> None:
-        cr.rectangle(ox + x * SCALE, oy + y * SCALE, w * SCALE, h * SCALE)
-        cr.set_source_rgb(*color); cr.fill()
-
     def _pose(self) -> str:
         mood = self.hub.mood()
         if mood == "alert":
@@ -1100,6 +1242,7 @@ class Clawd(Gtk.Window):
             return "code"
         if mood == "happy":
             self.happy_until = max(self.happy_until, time.monotonic() + 0.2)
+            return "happy"
         if mood == "worried":
             return "worried"
         if self.activity:
@@ -1110,79 +1253,118 @@ class Clawd(Gtk.Window):
             return "music"
         return "idle"
 
+    SPRITE_MAP = {
+        "idle": (0, 3),
+        "code": (3, 5, 0, 4),
+        "work": (3, 5, 0, 4),
+        "alert": (0, 3),
+        "sad": (1, 2),
+        "worried": (1, 4),
+        "sleep": (2,),
+        "music": (4, 0),
+        "happy": (3, 0),
+    }
+
+    @staticmethod
+    def _tint(surf, color) -> "cairo.ImageSurface":
+        out = cairo.ImageSurface(cairo.FORMAT_ARGB32, surf.get_width(), surf.get_height())
+        cr = cairo.Context(out)
+        cr.set_source_surface(surf, 0, 0)
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_IN)
+        cr.set_source_rgb(*color)
+        cr.paint()
+        return out
+
+    def _load_sprites(self) -> None:
+        """Carga los sprites reales recortados de las referencias de Hallownest."""
+        self.sprites = {}
+        for prefix, count in (("diosenos", 6), ("effort", 5), ("heart", 8)):
+            for i in range(count):
+                f = ASSETS / f"{prefix}_{i}.png"
+                if f.exists():
+                    try:
+                        surf = cairo.ImageSurface.create_from_png(str(f))
+                        self.sprites[f"{prefix}_{i}"] = surf
+                        if prefix in ("effort", "heart"):
+                            self.sprites[f"{prefix}_tint_{i}"] = self._tint(surf, PALE)
+                    except Exception:  # noqa: BLE001
+                        pass
+
+    def _draw_sprite(self, cr, key: str, cx: float, bottom: float,
+                     max_w: float, max_h: float, alpha: float = 1.0) -> None:
+        surf = self.sprites.get(key)
+        if surf is None:
+            return
+        sw, sh = surf.get_width(), surf.get_height()
+        if not sw or not sh:
+            return
+        scale = min(max_w / sw, max_h / sh)
+        dw, dh = sw * scale, sh * scale
+        cr.save()
+        cr.set_source_surface(surf, cx - dw / 2, bottom - dh)
+        if alpha >= 0.999:
+            cr.paint()
+        else:
+            cr.paint_with_alpha(alpha)
+        cr.restore()
+
     def _draw_clawd(self, cr, oy: float) -> None:
         pose = self._pose()
-        ox = (W - (SPRITE_MAXX - SPRITE_MINX) * SCALE) / 2 - SPRITE_MINX * SCALE
-        sitting = pose in ("code", "work")
-        sit = 6 if sitting else 0
-        step = 1 if (self.frame // 6) % 2 == 0 else -1
-        if pose == "alert" and self.frame % 26 == 0:
-            self.bounce = 10
+        cx = W / 2
+        # halo ambiental teal (más intenso cuando trabaja)
+        strong = pose in ("code", "work")
+        glow = cairo.RadialGradient(cx, oy + 145, 10, cx, oy + 145, 132)
+        glow.add_color_stop_rgba(0, *TEAL, 0.28 if strong else 0.14)
+        glow.add_color_stop_rgba(1, *TEAL, 0.0)
+        cr.set_source(glow)
+        cr.arc(cx, oy + 145, 132, 0, 2 * math.pi)
+        cr.fill()
+        # sombra del suelo
+        cr.save()
+        cr.set_source_rgba(*INK, 0.30)
+        cr.translate(cx, oy + 232)
+        cr.scale(1, 0.16)
+        cr.arc(0, 0, 62, 0, 2 * math.pi)
+        cr.fill()
+        cr.restore()
 
-        leg_h = 7.5 if sitting else 15
-        for tag, lx in LEGS:
-            dy = 0 if sitting else (step * 2 if tag == "a" else -step * 2)
-            self._rect(cr, ox, oy + dy + sit, lx, 40, 7.8, leg_h, hexc(LEG_FILL))
-        self._rect(cr, ox, oy + sit, *TORSO[:4], hexc(TORSO[4]))
+        frames = self.SPRITE_MAP.get(pose, (0,))
+        speed = 10 if strong else 42
+        key = f"diosenos_{frames[(self.frame // speed) % len(frames)]}"
+        bottom = oy + 228 + int(2 * math.sin(self.frame / 14)) - self.bounce
+        self._draw_sprite(cr, key, cx, bottom, CHAR_MAX_W, CHAR_MAX_H)
 
-        # ojos
-        if pose == "sleep":
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
-        elif pose == "sad":
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 4, ew, 4, EYE_DARK)
-            self._rect(cr, ox, oy + sit, EYE_R[0] + 2, EYE_R[1] + 10, 3, 4, (0.49, 0.64, 0.85))
-        elif time.monotonic() < self.happy_until:
-            for ex, ey, ew, eh in EYES_H:
-                self._rect(cr, ox, oy + sit, ex, ey, ew, eh, EYE_DARK)
-        elif self.blink:
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex, ey + 3, ew, 3, EYE_DARK)
-        else:
-            big = 2 if pose == "alert" else 0
-            for ex, ey, ew, eh in (EYE_L, EYE_R):
-                self._rect(cr, ox, oy + sit, ex - big / 2, ey - big / 2, ew + big, eh + big, EYE_DARK)
+        # Fases de esfuerzo (1, 3, 5, 15, 20) de "fases modo effort"
+        # dentro del área visible (360 px de alto)
+        if pose in ("code", "work", "alert"):
+            phase = (self.frame // 18) % 5
+            for i in range(5):
+                self._draw_sprite(cr, f"effort_tint_{i}", 18 + i * 17, oy + 222,
+                                  13, 18, alpha=0.95 if i == phase else 0.25)
 
-        # brazos
-        if sitting:
-            tap = int(2 * math.sin(self.frame / 2))
-            self._rect(cr, ox, oy + sit, 61, 32 + tap, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, 78, 35 - tap, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
-        elif pose == "alert":
-            wave = int(3 * math.sin(self.frame / 3))
-            self._rect(cr, ox, oy + sit, ARM_L[0], ARM_L[1] - 8 + wave, ARM_L[2], ARM_L[3], hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, ARM_R[0], ARM_R[1] - 8 - wave, ARM_R[2], ARM_R[3], hexc(ARM_FILL))
-        else:
-            self._rect(cr, ox, oy + sit, *ARM_L, hexc(ARM_FILL))
-            self._rect(cr, ox, oy + sit, *ARM_R, hexc(ARM_FILL))
+        # Siluetas de corazones al recibir caricias o estar feliz
+        if time.monotonic() < self.happy_until or pose == "happy":
+            for i in range(2):
+                drift = (self.frame // 2 + i * 28) % 68
+                hk = f"heart_tint_{(self.frame // 30 + i * 3) % 8}"
+                self._draw_sprite(cr, hk, cx + (30 if i else -30), oy + 104 - drift,
+                                  24, 24, alpha=max(0.0, 1 - drift / 68))
 
-        if pose in ("code", "work"):
-            for sx, sy, sw, sh in SCREEN:
-                self._rect(cr, ox, oy + sit, sx, sy, sw, sh, hexc("#6E7987"))
-            for i, (tx, ty) in enumerate(SCREEN_TEXT):
-                if (self.frame // 3 + i) % 4:
-                    self._rect(cr, ox, oy + sit, tx, ty, 3, 3, hexc("#F2F2F2"))
-            self._rect(cr, ox, oy + sit, *KEYS_BASE[:4], hexc(KEYS_BASE[4]))
-            for i, (kx, ky) in enumerate(KEYS):
-                col = hexc("#F2F2F2") if (self.frame + i * 2) % 5 < 2 else hexc("#7C8CA0")
-                self._rect(cr, ox, oy + sit, kx, ky, 4, 2, col)
-        if pose == "music":
-            for x, y, w, h, col in HEADPHONES:
-                self._rect(cr, ox, oy + sit, x, y, w, h, hexc(col))
-        if pose == "alert":   # signo de exclamación sobre la cabeza
-            blink_on = (self.frame // 6) % 2 == 0
-            if blink_on:
-                self._rect(cr, ox, oy + sit, 37, -22, 6, 11, ORANGE)
-                self._rect(cr, ox, oy + sit, 37, -8, 6, 5, ORANGE)
-        if pose == "worried":  # gota de sudor
-            self._rect(cr, ox, oy + sit, 66, -1, 4, 5, (0.49, 0.64, 0.85))
-            self._rect(cr, ox, oy + sit, 65, 2, 6, 5, (0.49, 0.64, 0.85))
-        if pose == "sleep":
-            cr.set_source_rgb(*ORANGE); cr.set_font_size(16)
-            zz = int(self.frame / 12) % 3 + 1
-            cr.move_to(ox + 70 * SCALE, oy + sit - 6 * SCALE - zz * 4)
-            cr.show_text("z" * zz)
+        # Indicadores de estado en paleta marfil/pálida
+        if pose == "alert":
+            cr.set_source_rgb(*IVORY)
+            cr.set_line_width(3)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.move_to(cx + 66, oy + 62); cr.line_to(cx + 66, oy + 82); cr.stroke()
+            cr.arc(cx + 66, oy + 54, 2.5, 0, 2 * math.pi); cr.fill()
+        elif pose == "sleep":
+            cr.set_source_rgb(*PALE); cr.set_font_size(16)
+            cr.move_to(cx + 58, oy + 62); cr.show_text("z" * (int(self.frame / 12) % 3 + 1))
+        elif pose == "music":
+            cr.set_source_rgb(*PALE); cr.set_font_size(15)
+            cr.move_to(cx + 58, oy + 62); cr.show_text("♫")
 
     def _on_draw(self, _w, cr) -> bool:
         cr.set_source_rgba(0, 0, 0, 0); cr.set_operator(cairo.OPERATOR_SOURCE); cr.paint()
@@ -1190,7 +1372,7 @@ class Clawd(Gtk.Window):
         cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
         self._draw_bubble(cr)
         cr.select_font_face("DejaVu Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        oy = 175 + int(3 * math.sin(self.frame / 7)) - self.bounce
+        oy = 128 + int(2 * math.sin(self.frame / 12))
         self._draw_clawd(cr, oy)
         return False
 
@@ -1204,12 +1386,12 @@ class Clawd(Gtk.Window):
             if self.shown >= len(self.full_text):
                 self.mode = "idle"
         if self.frame % random.randint(60, 120) == 0:
-            self.blink = True; GLib.timeout_add(140, self._unblink)
+            self.blink_until = time.monotonic() + 0.14; GLib.timeout_add(140, self._unblink)
         self.area.queue_draw()
         return True
 
     def _unblink(self) -> bool:
-        self.blink = False
+        self.blink_until = 0.0
         return False
 
     # ---------- interacción ----------

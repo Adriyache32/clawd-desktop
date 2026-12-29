@@ -6,13 +6,14 @@ antes de ejecutar cualquier comando de shell.
 """
 from __future__ import annotations
 
-import shutil
+import os
 import subprocess
 import threading
 import time
 from typing import Callable
 
-from .agent_apps import AgentAppStore
+from .agent_apps import AgentAppStore, find_executable
+from .core import short
 from .disclosure import DisclosureManager
 from .mission import Mission, MissionStore
 from .permissions import PermissionStore
@@ -134,6 +135,13 @@ class Orchestrator:
             for m in self.missions.list_all():
                 if m.state != "queued":
                     continue
+                # Sólo aceptar implícitamente si el aviso se perdió (legacy):
+                # si hay un aviso pendiente, esperar la decisión explícita.
+                if m.disclosure_decision is None and self.disclosure.get(m.id) is None:
+                    m.disclosure_decision = "accepted"
+                    m.disclosure_shown = True
+                    self.missions.update(m)
+                    self.on_change(m)
                 if m.disclosure_decision != "accepted":
                     continue
                 return m
@@ -167,51 +175,72 @@ class Orchestrator:
         except Exception as exc:  # noqa: BLE001
             self._fail(mission, str(exc))
 
+    @staticmethod
+    def _cli_command(exe: str, app_name: str, objective: str,
+                     budget_usd: float | None) -> list[str]:
+        """Cada CLI tiene su interfaz no interactiva; no asumimos que todas son Claude Code."""
+        name = app_name.lower()
+        if "codex" in name:
+            cmd = [exe, "exec", "--skip-git-repo-check", objective]
+        elif "opencode" in name:
+            cmd = [exe, "run", objective]
+        else:
+            cmd = [exe, "-p", objective, "--output-format", "stream-json"]
+            if budget_usd is not None:
+                cmd += ["--max-budget-usd", f"{budget_usd:.2f}"]
+        return cmd
+
     def _run_cli(self, app, mission: Mission) -> None:
-        exe = shutil.which(app.command)
+        exe = find_executable(app.command)
         if not exe:
-            self._fail(mission, f"Comando no encontrado: {app.command}")
+            self._fail(mission, f"Comando no instalado: {app.command}. Instálalo o usa otra app registrada.")
             return
-        # Construimos el comando de lanzamiento. Para Claude Code usamos -p.
-        cmd = [exe, "-p", mission.objective, "--output-format", "stream-json"]
-        if mission.budget_usd is not None:
-            cmd += ["--max-budget-usd", f"{mission.budget_usd:.2f}"]
+        cmd = self._cli_command(exe, app.name, mission.objective, mission.budget_usd)
+        cwd = mission.files[0] if mission.files and os.path.isdir(mission.files[0]) else None
         mission.session_id = f"orch-{mission.id}"
         try:
-            self._proc = subprocess.Popen(cmd, cwd=mission.files[0] if mission.files else None,
-                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            self._proc = subprocess.Popen(cmd, cwd=cwd,
+                                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                           stdin=subprocess.DEVNULL, text=True, bufsize=1,
                                           start_new_session=True)
         except OSError as exc:
-            self._fail(mission, str(exc))
+            self._fail(mission, f"No pude lanzar {app.command}: {exc}")
             return
         assert self._proc.stdout is not None
+        output: list[str] = []
         for line in self._proc.stdout:
             if self._stop:
                 self._proc.terminate()
                 break
-            self._log(mission, "out", line.strip()[:200])
-        self._proc.wait()
+            text = line.strip()[:200]
+            # Los hooks de Claude Code se cuelan en el stdout de otros CLIs:
+            # no contaminan el resultado visible de la misión.
+            if text.startswith("hook:") or "SessionStart Failed" in text:
+                continue
+            output.append(text)
+            self._log(mission, "out", text)
+        rc = self._proc.wait()
         self._proc = None
         mission.finished = time.time()
         if mission.state != "cancelled":
-            mission.state = "done" if self._proc is None or self._proc.returncode == 0 else "failed"
-            mission.error = "" if mission.state == "done" else f"código de salida {self._proc.returncode}"
+            mission.state = "done" if rc == 0 else "failed"
+            mission.error = "" if mission.state == "done" else f"código de salida {rc}"
+            if output:
+                mission.result = short("\n".join(output[-6:]), 900)
         self.missions.update(mission)
         self.on_change(mission)
 
     def _run_web_or_desktop(self, app, mission: Mission) -> None:
-        """Para apps web/desktop: abrimos la URL y esperamos a que el usuario actúe."""
+        """Para apps web/desktop: abrimos la URL y avisamos al usuario."""
         import webbrowser
         if app.url:
             webbrowser.open(app.url)
-        mission.state = "running"
+        mission.state = "done"
         mission.started = time.time()
+        mission.finished = time.time()
+        mission.result = f"Abierta {app.url} en el navegador. Tú tomas el control desde ahí."
         self.missions.update(mission)
         self.on_change(mission)
-        # Las apps web no se automatizan sin un navegador controlado; dejamos
-        # la misión en "running" hasta que el usuario la cancele o marque done.
-        # En una versión futura se integra con Playwright o similar.
 
     def _fail(self, mission: Mission, error: str) -> None:
         mission.state = "failed"

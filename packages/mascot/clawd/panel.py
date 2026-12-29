@@ -14,6 +14,7 @@ import os
 import subprocess
 import time
 
+import cairo
 import gi
 
 gi.require_version("Gtk", "3.0")
@@ -24,12 +25,15 @@ from . import __version__  # noqa: E402
 from . import activity as A  # noqa: E402
 from .agent import MODES, Task  # noqa: E402
 from .core import fmt_clock, fmt_duration, fmt_when, short  # noqa: E402
+from .orchestrator_ui import OrchestratorPages  # noqa: E402
 from .panel_more import MorePages  # noqa: E402
 
+# Paleta Hallownest (6.6.0): tinta #0e1218, capa teal #3b7f96, marfil #ece8dc.
+# Las claves orange/orange2 se conservan como alias para toda la UI heredada.
 C = {
-    "bg": "#141312", "surface": "#1b1916", "surface2": "#24211d", "border": "#34302a",
-    "text": "#efeae0", "muted": "#a39c8f", "orange": "#e07a54", "orange2": "#ef9a76",
-    "green": "#8fbf8f", "yellow": "#e3b65b", "red": "#de756b", "blue": "#8aa9cf",
+    "bg": "#0e1218", "surface": "#151b23", "surface2": "#1d2630", "border": "#235065",
+    "text": "#ece8dc", "muted": "#8ba0aa", "orange": "#3b7f96", "orange2": "#a9c7d1",
+    "green": "#8fc4ad", "yellow": "#d8be82", "red": "#d47878", "blue": "#7fb3c9",
 }
 
 CSS = f"""
@@ -279,35 +283,37 @@ class Ring(Gtk.DrawingArea):
 
 
 class BrandMark(Gtk.DrawingArea):
-    """Marca pequeña: la mascota en miniatura, sin glifos de fuente."""
+    """Marca pequeña: el sprite real de Clawd en miniatura."""
 
     def __init__(self) -> None:
         super().__init__()
-        self.set_size_request(30, 30)
+        self.set_size_request(34, 34)
         self.set_valign(Gtk.Align.CENTER)
+        self._surf = None
+        f = os.path.join(os.path.dirname(__file__), "..", "assets", "sprites", "diosenos_0_tint.png")
+        if os.path.exists(f):
+            try:
+                self._surf = cairo.ImageSurface.create_from_png(f)
+            except Exception:  # noqa: BLE001
+                self._surf = None
         self.connect("draw", self._draw)
 
     def _draw(self, _w, cr) -> bool:
+        if self._surf is not None:
+            sw, sh = self._surf.get_width(), self._surf.get_height()
+            if sw and sh:
+                scale = min(32 / sw, 32 / sh)
+                dw, dh = sw * scale, sh * scale
+                cr.set_source_surface(self._surf, (34 - dw) / 2, (34 - dh) / 2)
+                cr.paint()
+                return False
         cr.set_source_rgb(*rgb(C["orange"]))
-        cr.new_sub_path()
-        cr.arc(16, 15, 11, 0, 2 * math.pi)
+        cr.arc(17, 15, 11, 0, 2 * math.pi)
         cr.fill()
-        cr.set_source_rgb(*rgb(C["orange"]))
-        for x in (10, 17):
-            cr.rectangle(x, 26, 5, 4)
-            cr.fill()
-        cr.set_source_rgb(*rgb(C["bg"]))
-        for cx in (12.5, 19.5):
-            cr.arc(cx, 14, 2.5, 0, 2 * math.pi)
-            cr.fill()
-        cr.set_source_rgb(*rgb(C["text"]))
-        for cx in (12.0, 19.0):
-            cr.arc(cx, 13.2, 0.8, 0, 2 * math.pi)
-            cr.fill()
         return False
 
 
-class Panel(MorePages, Gtk.Window):
+class Panel(OrchestratorPages, MorePages, Gtk.Window):
     def __init__(self, app) -> None:
         super().__init__(title="Clawd · Centro de mando")
         self.app = app
@@ -350,7 +356,8 @@ class Panel(MorePages, Gtk.Window):
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.nav: dict[str, tuple[Gtk.Button, Gtk.Label]] = {}
         pages = [("overview", "Resumen", self._build_overview), ("sessions", "Sesiones", self._build_sessions),
-                 ("agent", "Agente", self._build_agent), ("council", "Revisión", self._build_council),
+                 ("agent", "Agente", self._build_agent), ("apps", "Apps de agentes", self._build_apps),
+                 ("missions", "Misiones", self._build_missions), ("council", "Revisión", self._build_council),
                  ("guard", "Guardián", self._build_guard), None,
                  ("extensions", "Extensiones", self._build_extensions), ("models", "Modelos", self._build_models),
                  ("activity", "Actividad", self._build_activity), None,
@@ -1047,12 +1054,17 @@ class Panel(MorePages, Gtk.Window):
         self._refresh_activity(snap)
         self._refresh_settings()
         self._refresh_guard(snap)
+        self._refresh_apps(snap)
+        self._refresh_missions(snap)
         t = snap["totals"]
         need = t["waiting"] + len(snap["pending"])
         running = sum(1 for x in self.app.queue.tasks if x.status in ("running", "queued"))
         blocked = (snap.get("guard") or {}).get("stats", {}).get("deny", 0)
+        orch = getattr(self.app, "orch", None)
+        mission_alerts = (len([d for d in orch.disclosure.pending.values() if d.decision in (None, "pending")])
+                          + sum(1 for m in orch.list_missions() if m.state in ("queued", "running"))) if orch else 0
         for key, count in (("overview", need), ("sessions", len(snap["sessions"])), ("agent", running),
-                           ("guard", blocked)):
+                           ("missions", mission_alerts), ("guard", blocked)):
             badge = self.nav[key][1]
             badge.set_text(str(count))
             badge.set_visible(count > 0)

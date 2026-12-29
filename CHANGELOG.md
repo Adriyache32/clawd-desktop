@@ -13,7 +13,11 @@ Orquestador de agentes: Clawd abre y dirige agentes y apps, con permisos tipo An
 - Guardián valida comandos de shell de las misiones; si dice no, la misión se detiene y se registra.
 - Log de auditoría implícito: permisos otorgados/denegados y misiones se persisten en JSON para sobreviver a reinicios.
 - Sesiones inactivas hace más de 10 minutos no aparecen en la burbuja; la burbuja rota frases cuando no hay actividad (no se queda estancada con mensajes de hace tiempo).
-- Versión del módulo: 6.6.0. Suite de tests: 154 (pyflakes, py_compile, bash -n limpios).
+- Nueva UI del Centro de mando (`clawd/orchestrator_ui.py`): pestañas «Apps de agentes» y «Misiones», paleta Hallownest (tinta, capa teal, marfil; sin naranja ni borde gris), avatares sprite por mini agente, permisos con botones «Siempre / Esta vez / Denegar», aviso de capacidades aprobable desde el panel, formulario de misión y cancelación.
+- Sprites reales integrados por contexto (`packages/mascot/assets/sprites/`): 6 poses del personaje, 5 fases de esfuerzo durante el trabajo, siluetas de corazones al acariciar, y siluetas de espíritus como avatares de mini agentes y marca del panel. Burbuja y personaje sin naranja.
+- Orquestador: comando correcto por CLI (`codex exec`, `opencode run`, `claude -p`), búsqueda de binarios del usuario aunque systemd no los traiga en `PATH`, filtro de ruido de hooks en el resultado, avisos persistentes en `disclosures.json` y respeto explícito de la decisión antes de ejecutar.
+- Texto vivo de la mascota: rota frases nuevas cada ~6 s según estado sin pisar la escritura ni el silencio; comenta avisos y misiones reales del orquestador.
+- Versión del módulo: 6.6.0. Suite de tests: 159 (pyflakes, py_compile, bash -n limpios).
 
 ## 6.4.0
 
