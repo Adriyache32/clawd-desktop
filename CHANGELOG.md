@@ -1,5 +1,20 @@
 # Cambios
 
+## 6.6.0
+
+Orquestador de agentes: Clawd abre y dirige agentes y apps, con permisos tipo Android.
+
+- Nuevo módulo `clawd/orchestrator.py`: lanza misiones a cualquier agente registrado (CLI o app), gestiona cola, captura resultado y diffstat. Consulta al Hub antes de lanzar para no pisar sesiones activas del usuario.
+- Registro de apps de agentes (`clawd/agent_apps.py`): CLIs (claude, codex, opencode) y apps web/desktop (Claude, ChatGPT, Gemini, Perplexity y otras). Cada app declara tipo, comando/URL, icono y permisos que pide.
+- Permisos tipo Android (`clawd/permissions.py`): cada permiso tiene decisión `siempre` / `esta_vez` / `denegar`. Al lanzar una misión se muestran los permisos pendientes y el usuario decide. Nada oculto.
+- Aviso de capacidades (`clawd/disclosure.py`): antes de ejecutar, Clawd dice qué app va a usar, qué archivos tocará, qué comandos ejecutará y qué coste puede generar. Se muestra en burbuja + notificación + panel.
+- Modelo de misión (`clawd/mission.py`): objetivo, app, archivos objetivo, comandos permitidos, presupuesto USD, estado, resultado. Persistido en `~/.local/share/clawd/missions.json`.
+- CLI nueva: `clawd apps list|add`, `clawd permissions list|permit`, `clawd mission <objetivo> --app <nombre> [--archivos a,b] [--presupuesto N]`, `clawd mission list|cancel <id>`.
+- Guardián valida comandos de shell de las misiones; si dice no, la misión se detiene y se registra.
+- Log de auditoría implícito: permisos otorgados/denegados y misiones se persisten en JSON para sobreviver a reinicios.
+- Sesiones inactivas hace más de 10 minutos no aparecen en la burbuja; la burbuja rota frases cuando no hay actividad (no se queda estancada con mensajes de hace tiempo).
+- Versión del módulo: 6.6.0. Suite de tests: 154 (pyflakes, py_compile, bash -n limpios).
+
 ## 6.4.0
 
 La mascota vigila a los tres agentes: trabajo activo detectado y visible.

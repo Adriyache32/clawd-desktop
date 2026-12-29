@@ -25,7 +25,7 @@ DEFAULTS = {
     "loop_failures": 3,        # mismos fallos seguidos para decir "atascado"
     "loop_window_s": 900,
     "compactions_suggest_clear": 2,
-    "session_stale_s": 3 * 3600,
+    "session_stale_s": 10 * 60,
 }
 
 
@@ -635,9 +635,15 @@ class Hub:
         return None
 
     def headline(self, now: float | None = None) -> str:
-        """Frase corta para la burbuja cuando Claude está trabajando."""
+        """Frase corta para la burbuja cuando Claude está trabajando.
+
+        Ignora sesiones inactivas hace más de 10 minutos para no mostrar
+        mensajes de hace tiempo.
+        """
         now = time.time() if now is None else now
-        active = [s for s in self.sessions.values() if s.state in ("thinking", "tool", "compacting", "waiting")]
+        active = [s for s in self.sessions.values()
+                  if s.state in ("thinking", "tool", "compacting", "waiting")
+                  and now - s.last <= 600]
         if not active:
             return ""
         s = max(active, key=lambda x: x.last)

@@ -16,7 +16,23 @@ describir en una frase.
 | 6.2.0 | publicado | Modelo local para programar |
 | 6.3.0 | publicado | Documentación y salida |
 | 6.3.5 | en revisión | Cambios menores: `clawd --version`, copy visible, regla de versiones e instalador web rediseñado |
-| 6.4.0 | en revisión | Trabajo activo: la mascota vigila a Claude Code, OpenCode y Codex |
+| 6.4.0 | publicado | Trabajo activo: la mascota vigila a Claude Code, OpenCode y Codex |
+| 6.6.0 | publicado | Orquestador de agentes: CLIs y apps con permisos tipo Android |
+
+## Sprint 5 — 6.6.0, orquestador de agentes y apps
+
+**Objetivo:** Clawd abre y dirige agentes y apps (Claude Code, Codex, OpenCode, Claude web, ChatGPT, Gemini, Perplexity), asigna misiones y pide permisos tipo Android antes de actuar. Nada oculto.
+
+| Tarea | Hecho cuando |
+|---|---|
+| `clawd/agent_apps.py` | Registro de apps: nombre, tipo (cli/web/desktop), comando/URL, permisos que pide |
+| `clawd/permissions.py` | Permisos tipo Android: siempre / esta_vez / denegar, persistidos |
+| `clawd/mission.py` | Modelo de misión: objetivo, app, archivos, comandos, presupuesto, estado |
+| `clawd/disclosure.py` | Aviso de capacidades antes de ejecutar: burbuja + notificación + panel |
+| `clawd/orchestrator.py` | Lanza misiones, gestiona cola, consulta Guardián antes de comandos de shell |
+| CLI | `clawd apps list|add`, `clawd permissions list|permit`, `clawd mission <objetivo> --app <nombre> [--archivos a,b] [--presupuesto N]` |
+| Mensajes | Sesiones inactivas >10 min no aparecen en la burbuja; burbuja rota frases sin actividad |
+| Tests | 154 tests, pyflakes/py_compile/bash -n limpios, probado en máquina real |
 
 ## Sprint 1 — 6.1.0, extensiones en el agente correcto
 

@@ -38,6 +38,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from clawd import __version__, bridge, notify  # noqa: E402
 from clawd import activity as ACT  # noqa: E402
 from clawd import providers  # noqa: E402
+from clawd import agent_apps, permissions, mission, disclosure, orchestrator  # noqa: E402
 from clawd.agent import Task, TaskQueue  # noqa: E402
 from clawd.core import Hub, fmt_when, short  # noqa: E402
 from clawd.ipc import Server  # noqa: E402
@@ -658,6 +659,25 @@ class Clawd(Gtk.Window):
                                can_run_reset=self._limit_reset).start()
         self._announced: set[str] = set()
 
+        # --- Orquestador de agentes y apps (6.6.0)
+        self.apps = agent_apps.AgentAppStore()
+        self.permissions = permissions.PermissionStore()
+        self.missions = mission.MissionStore()
+        self.disclosure = disclosure.DisclosureManager(
+            on_show=self._show_disclosure,
+            on_decision=self._on_disclosure_decision,
+        )
+        self.orch = orchestrator.Orchestrator(
+            hub=self.hub,
+            guard_decider=self._guard_decide,
+            mission_store=self.missions,
+            app_store=self.apps,
+            permission_store=self.permissions,
+            disclosure=self.disclosure,
+            on_change=lambda m: GLib.idle_add(self._on_mission_change, m),
+        )
+        self.orch.start()
+
         self.area = Gtk.DrawingArea(); self.area.set_size_request(W, H - 40)
         self.area.connect("draw", self._on_draw)
         self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK | Gdk.EventMask.BUTTON1_MOTION_MASK
@@ -683,35 +703,6 @@ class Clawd(Gtk.Window):
         threading.Thread(target=self._watch, daemon=True).start()
 
     # ---------- puente con Claude Code ----------
-    def _dispatch(self, msg: dict):
-        """Corre en hilos del socket: todo cambio de estado se pasa al hilo de GTK."""
-        kind = msg.get("kind")
-        if kind == "ping":
-            return {"ok": True, "version": __version__}
-        if kind in ("hook", "status", "guard"):
-            GLib.idle_add(self._apply, msg)
-            return None
-        if kind == "permission":
-            data = msg.get("data") or {}
-            GLib.idle_add(self._apply, {"kind": "hook", "data": data})
-            if not self.cfg.get("approvals"):
-                return {"decision": None}
-            rid = str(msg.get("id") or random.getrandbits(48))
-            wait = float(msg.get("wait") or self.cfg.get("approval_wait", 40))
-            evt, holder = threading.Event(), [None]
-            self.waiters[rid] = [evt, holder]
-            GLib.idle_add(self._add_pending, rid, data, wait)
-            evt.wait(wait)
-            self.waiters.pop(rid, None)
-            GLib.idle_add(self._drop_pending, rid)
-            return holder[0] or {"decision": None}
-        if kind == "snapshot":
-            return self.hub.snapshot()
-        if kind == "open_panel":
-            GLib.idle_add(lambda: (self.open_panel(msg.get("page")), False)[1])
-            return {"ok": True}
-        return {"ok": False, "error": "mensaje desconocido"}
-
     def _apply(self, msg: dict) -> bool:
         alerts = self.hub.apply(msg)
         for a in alerts:
@@ -746,6 +737,136 @@ class Clawd(Gtk.Window):
             self._say(f"{verb}: {item['tool']} {item['detail']}".strip(), voice=False)
         if self.panel:
             self.panel.refresh()
+
+    # ---------- Orquestador / apps (6.6.0) ----------
+
+    def _guard_decide(self, tool: str, tool_input: dict | None, cwd: str | None):
+        """Llama al Guardián existente para validar comandos de una misión."""
+        from clawd import guard
+        cfg = self.cfg
+        decision, reason = guard.evaluate(
+            tool, tool_input, cwd,
+            level=cfg.get("guard_level", guard.DEFAULT_LEVEL),
+            super_power=bool(cfg.get("super_power")),
+            extra_block=cfg.get("guard_block") or [],
+        )
+        return decision, reason
+
+    def _show_disclosure(self, d: disclosure.Disclosure) -> None:
+        """Muestra el aviso de capacidades en burbuja + notificación + panel."""
+        texto = d.summary()
+        self._say(texto, voice=False)
+        self.bounce = 14
+        self.quiet_until = 0
+        notify.desktop("Clawd — aviso de capacidades", texto, "warn", ICON)
+        if self.panel and self.panel.get_visible():
+            self.panel.refresh()
+
+    def _on_disclosure_decision(self, d: disclosure.Disclosure) -> None:
+        """Se dispara cuando el usuario acepta o rechaza una misión."""
+        if self.panel and self.panel.get_visible():
+            self.panel.refresh()
+
+    def _on_mission_change(self, m: mission.Mission) -> None:
+        """Callback del orchestrator cuando una misión cambia de estado."""
+        if self.panel and self.panel.get_visible():
+            self.panel.refresh()
+        # notificación de escritorio cuando termina
+        if m.state in ("done", "failed", "cancelled", "rejected"):
+            nivel = "ok" if m.state == "done" else "crit"
+            notify.desktop(
+                f"Misión {m.state}", f"{m.app}: {m.title}", nivel, ICON)
+
+    def _dispatch(self, msg: dict):
+        kind = msg.get("kind")
+        if kind == "ping":
+            return {"ok": True, "version": __version__}
+        if kind in ("hook", "status", "guard"):
+            GLib.idle_add(self._apply, msg)
+            return None
+        if kind == "permission":
+            data = msg.get("data") or {}
+            GLib.idle_add(self._apply, {"kind": "hook", "data": data})
+            if not self.cfg.get("approvals"):
+                return {"decision": None}
+            rid = str(msg.get("id") or random.getrandbits(48))
+            wait = float(msg.get("wait") or self.cfg.get("approval_wait", 40))
+            evt, holder = threading.Event(), [None]
+            self.waiters[rid] = [evt, holder]
+            GLib.idle_add(self._add_pending, rid, data, wait)
+            evt.wait(wait)
+            self.waiters.pop(rid, None)
+            GLib.idle_add(self._drop_pending, rid)
+            return holder[0] or {"decision": None}
+        if kind == "snapshot":
+            snap = self.hub.snapshot()
+            snap["apps"] = [a.to_dict() for a in self.apps.list_all()]
+            snap["permissions"] = [p.to_dict() for p in self.permissions.list_all()]
+            snap["missions"] = [m.to_dict() for m in self.missions.recent(30)]
+            snap["orch_stats"] = self.orch.stats()
+            return snap
+        if kind == "open_panel":
+            GLib.idle_add(lambda: (self.open_panel(msg.get("page")), False)[1])
+            return {"ok": True}
+        # ----- apps de agentes -----
+        if kind == "apps.list":
+            return {"apps": [a.to_dict() for a in self.apps.list_all()]}
+        if kind == "apps.add":
+            data = msg.get("data") or {}
+            try:
+                a = agent_apps.AgentApp(
+                    name=data.get("name", ""),
+                    app_type=data.get("app_type", "cli"),
+                    command=data.get("command", ""),
+                    url=data.get("url", ""),
+                    icon=data.get("icon", ""),
+                    description=data.get("description", ""),
+                    permissions=data.get("permissions", []),
+                )
+                self.apps.add(a)
+                return {"ok": True, "app": a.to_dict()}
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+        if kind == "apps.permit":
+            data = msg.get("data") or {}
+            app = data.get("app", "")
+            permiso = data.get("permission", "")
+            decision = data.get("decision", "denegar")
+            if decision not in ("siempre", "esta_vez", "denegar"):
+                return {"ok": False, "error": "decisión inválida"}
+            self.permissions.set(app, permiso, decision,
+                                 reason=data.get("reason", ""))
+            return {"ok": True}
+        # ----- misiones -----
+        if kind == "mission.create":
+            data = msg.get("data") or {}
+            try:
+                m = self.orch.create_mission(
+                    objective=data.get("objective", ""),
+                    app=data.get("app", ""),
+                    app_type=data.get("app_type", "cli"),
+                    files=data.get("files") or [],
+                    commands=data.get("commands") or [],
+                    budget_usd=data.get("budget_usd"),
+                )
+                return {"ok": True, "mission": m.to_dict()}
+            except ValueError as exc:
+                return {"ok": False, "error": str(exc)}
+        if kind == "mission.list":
+            return {"missions": [m.to_dict() for m in self.missions.list_all()]}
+        if kind == "mission.cancel":
+            data = msg.get("data") or {}
+            m = self.orch.cancel_mission(data.get("id", ""))
+            return {"ok": bool(m), "mission": m.to_dict() if m else None}
+        if kind == "disclosure.decide":
+            data = msg.get("data") or {}
+            ok = self.orch.approve_disclosure(
+                data.get("id", ""), data.get("decision", ""), data.get("reason", ""))
+            return {"ok": ok}
+        if kind == "apps.refresh":
+            self.apps.refresh_installed()
+            return {"apps": [a.to_dict() for a in self.apps.list_all()]}
+        return {"ok": False, "error": "mensaje desconocido"}
 
     def _alert(self, a) -> None:
         now = time.monotonic()
@@ -785,6 +906,10 @@ class Clawd(Gtk.Window):
             self.full_text = line; self.shown = len(line); self.headline_shown = True
         elif not line and self.headline_shown:
             self.headline_shown = False
+        # Cuando no hay nada que decir, rotar frase de vez en cuando para no
+        # quedar estancado con el mismo mensaje de hace tiempo.
+        if not line and self.frame % 900 == 0:
+            self.full_text = random.choice(PHRASES); self.shown = len(self.full_text)
         if self.frame % 600 == 0:
             self.hub.prune()
         return True
@@ -1314,6 +1439,7 @@ class Clawd(Gtk.Window):
         self._persist()
         if self.server:
             self.server.stop()
+        self.orch.stop()
         self.queue.stop()
 
 
@@ -1329,6 +1455,124 @@ def _single_instance():
     return handle
 
 
+def _get_stores():
+    """Devuelve (apps, perms, missions, orch) usando la instancia abierta si hay, o creando temporales."""
+    if 'win' in globals() and win is not None:
+        return win.apps, win.permissions, win.missions, win.orch
+    return (agent_apps.AgentAppStore(), permissions.PermissionStore(),
+            mission.MissionStore(), None)
+
+
+def cmd_apps(args: list[str]) -> int:
+    """Gestionar apps de agentes registradas."""
+    apps, _, _, _ = _get_stores()
+    if not args or args[0] == "list":
+        for a in apps.list_all():
+            inst = shutil.which(a.command) if a.command else bool(a.url)
+            print(f"{a.name:20} | {a.app_type:8} | instalado={inst} | {'habilitada' if a.enabled else 'deshabilitada'}")
+            for p in a.permissions:
+                print(f"    · {p}")
+        return 0
+    if args[0] == "add" and len(args) >= 3:
+        nombre, tipo = args[1], args[2]
+        comando_o_url = args[3] if len(args) > 3 else ""
+        perms = args[4:] if len(args) > 4 else []
+        try:
+            a = agent_apps.AgentApp(
+                name=nombre, app_type=tipo,
+                command=comando_o_url if tipo == "cli" else "",
+                url=comando_o_url if tipo != "cli" else "",
+                permissions=perms,
+            )
+            apps.add(a)
+            print(f"App «{nombre}» registrada.")
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return 2
+        return 0
+    print("Uso: clawd apps list | apps add <nombre> <cli|web|desktop> [comando_o_url] [permiso1 permiso2 …]")
+    return 2
+
+
+def cmd_mission(args: list[str]) -> int:
+    """Crear, listar o cancelar misiones de agentes."""
+    apps, perms, missions, orch = _get_stores()
+    if not args or args[0] == "list":
+        for m in missions.list_all():
+            print(f"{m.id:10} | {m.state:10} | {m.app:20} | {m.title}")
+        return 0
+    if args[0] == "cancel" and len(args) > 1:
+        if orch:
+            m = orch.cancel_mission(args[1])
+        else:
+            m = missions.cancel(args[1])
+        if m:
+            print(f"Misión {args[1]} cancelada.")
+        else:
+            print(f"No se encontró la misión {args[1]}.")
+            return 2
+        return 0
+    if args[0] == "create" or (args and not args[0].startswith("-")):
+        # clawd mission <objetivo> --app <nombre> [--archivos <rutas>] [--presupuesto <usd>]
+        objetivo = args[0]
+        app_name = "Claude Code"
+        files = []
+        budget = None
+        i = 1
+        while i < len(args):
+            if args[i] == "--app" and i + 1 < len(args):
+                app_name = args[i + 1]; i += 2
+            elif args[i] == "--archivos" and i + 1 < len(args):
+                files = args[i + 1].split(","); i += 2
+            elif args[i] == "--presupuesto" and i + 1 < len(args):
+                try:
+                    budget = float(args[i + 1])
+                except ValueError:
+                    print("Presupuesto inválido.")
+                    return 2
+                i += 2
+            else:
+                objetivo += " " + args[i]; i += 1
+        try:
+            if orch:
+                m = orch.create_mission(
+                    objective=objetivo.strip(), app=app_name, app_type="cli",
+                    files=files, commands=[], budget_usd=budget,
+                )
+            else:
+                m = mission.Mission(
+                    objective=objetivo.strip(), app=app_name, app_type="cli",
+                    files=files, commands=[], budget_usd=budget,
+                )
+                missions.add(m)
+            print(f"Misión creada: {m.id} | {m.title} | estado={m.state}")
+        except ValueError as exc:
+            print(f"Error: {exc}")
+            return 2
+        return 0
+    print("Uso: clawd mission list | mission cancel <id> | mission <objetivo> --app <nombre> [--archivos a,b] [--presupuesto N]")
+    return 2
+
+
+def cmd_permissions(args: list[str]) -> int:
+    """Gestionar permisos tipo Android de las apps."""
+    _, perms, _, _ = _get_stores()
+    if not args or args[0] == "list":
+        for p in perms.list_all():
+            print(f"{p.app:20} | {p.permission:20} | {p.decision:10} | usado={p.count_used}")
+        return 0
+    if args[0] == "permit" and len(args) >= 4:
+        app, permiso, decision = args[1], args[2], args[3]
+        if decision not in ("siempre", "esta_vez", "denegar"):
+            print("Decisión inválida. Usa: siempre | esta_vez | denegar")
+            return 2
+        perms.set(app, permiso, decision, reason="por CLI")
+        print(f"Permiso «{permiso}» de «{app}» → {decision}")
+        return 0
+    print("Uso: clawd permissions list | permissions permit <app> <permiso> <siempre|esta_vez|denegar>")
+    return 2
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] in ("--version", "-V", "version"):
         raise SystemExit(bridge.main(["--version"]))
@@ -1337,12 +1581,20 @@ if __name__ == "__main__":
         print("Comandos: install, uninstall, status, demo, setup, models, recommend, key,")
         print("          council|consejo, ext, super, connect, disconnect, doctor,")
         print("          guard, hook, statusline, --version")
+        print("          apps list|add, mission list|cancel|create, permissions list|permit")
         print("Sin argumentos abre la mascota; --panel abre el Centro de mando.")
         raise SystemExit(0)
     if len(sys.argv) > 1 and sys.argv[1] in ("hook", "statusline", "guard", "install", "uninstall", "status", "demo",
                                              "setup", "models", "recommend", "key", "council", "consejo", "ext",
                                              "super", "connect", "disconnect", "doctor"):
         raise SystemExit(bridge.main(sys.argv[1:]))   # atajo: claude-mascot.py install
+    # ----- Comandos de orquestador de agentes (6.6.0) -----
+    if len(sys.argv) > 1 and sys.argv[1] == "apps":
+        raise SystemExit(cmd_apps(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "mission":
+        raise SystemExit(cmd_mission(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "permissions":
+        raise SystemExit(cmd_permissions(sys.argv[2:]))
     if "--panel" in sys.argv:
         from clawd import ipc
         if ipc.send({"kind": "open_panel"}, want_reply=True):
